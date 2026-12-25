@@ -118,7 +118,7 @@ To change a setting, copy [`.env.example`](.env.example) to `.env`. It explains 
 |---|---|
 | Backend unit | 148 |
 | Backend integration, on a real PostgreSQL | 158 |
-| Frontend | 72 |
+| Frontend | 73 |
 | Browser, whole application | 4 |
 
 All pass in GitHub Actions. Backend coverage is 97.1% of lines and 83.2% of branches.

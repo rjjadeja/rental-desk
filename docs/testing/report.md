@@ -6,7 +6,7 @@ Figures from GitHub Actions, 25 December 2026. Every push runs all of these agai
 |---|---|---|
 | Backend, unit | 148 | All pass |
 | Backend, integration with PostgreSQL | 158 | All pass |
-| Frontend, components and logic | 72 | All pass |
+| Frontend, components and logic | 73 | All pass |
 | Browser, whole application | 4 | All pass |
 
 Backend coverage from both suites together: **97.1% of lines, 83.2% of branches**. The build fails below the limits set in `backend/pom.xml`.
