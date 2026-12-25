@@ -3,7 +3,6 @@ package com.rentaldesk.demo;
 import static com.rentaldesk.support.TestShop.line;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.rentaldesk.booking.domain.ReservationMaintenance;
 import com.rentaldesk.demo.domain.DemoResetService;
 import com.rentaldesk.support.Api;
 import com.rentaldesk.support.Api.Response;
@@ -23,7 +22,6 @@ import tools.jackson.databind.JsonNode;
 class DemoShopIT extends IntegrationTest {
 
   @Autowired private DemoResetService demo;
-  @Autowired private ReservationMaintenance maintenance;
 
   private Api owner;
   private String refreshToken;
@@ -141,6 +139,8 @@ class DemoShopIT extends IntegrationTest {
                         + " 9811111111"))
             .expect(200);
     assertThat(enquiry.text("rentalTotal")).isEqualTo("6600.00");
+    assertThat(enquiry.text("startAt")).isEqualTo(jan(14, 10).toString());
+    assertThat(enquiry.text("endAt")).isEqualTo(jan(16, 18).toString());
     Map<String, Object> body = new HashMap<>();
     body.put("enquiryId", enquiry.text("enquiryId"));
     body.put("newCustomer", Map.of("name", "Rakesh", "phone", "9811111111"));

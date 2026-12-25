@@ -31,6 +31,9 @@ spring:
         jdbc:
           time_zone: UTC
           batch_size: 20
+        # Otherwise a time of day such as the pickup time moves with the zone of the machine.
+        type:
+          java_time_use_direct_jdbc: true
   servlet:
     multipart:
       max-file-size: 1MB

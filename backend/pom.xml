@@ -28,7 +28,8 @@
     <!-- false when only a part of the test suite runs -->
     <coverage.enforce>true</coverage.enforce>
     <jacoco.version>0.8.16</jacoco.version>
-    <test.jvm.args>-Xmx448m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Duser.timezone=UTC</test.jvm.args>
+    <!-- A zone other than UTC, so that code that depends on the zone of the machine fails. -->
+    <test.jvm.args>-Xmx448m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Duser.timezone=America/New_York</test.jvm.args>
   </properties>
 
   <dependencies>
