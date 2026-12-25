@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "startDate", "endDate", "customerName", "ambiguities"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["phrase", "quantity", "catalogueName"],
+        "properties": {
+          "phrase": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 100000 },
+          "catalogueName": { "type": ["string", "null"], "maxLength": 120 }
+        }
+      }
+    },
+    "startDate": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "endDate": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "customerName": { "type": ["string", "null"], "maxLength": 120 },
+    "ambiguities": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "message"],
+        "properties": {
+          "field": { "enum": ["DATES", "ITEM", "QUANTITY", "CUSTOMER", "OTHER"] },
+          "message": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    }
+  }
+}
