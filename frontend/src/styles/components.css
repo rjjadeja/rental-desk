@@ -917,8 +917,18 @@ p.notice {
     text-align: left;
   }
 
+  .table-cards tbody .number {
+    padding: 2px 0;
+    text-align: left;
+  }
+
+  .panel .table-cards tbody tr {
+    padding-inline: 0;
+  }
+
   .table-cards tbody td[data-label] {
     display: grid;
+    justify-content: start;
     grid-template-columns: 110px 1fr;
     gap: 0 10px;
   }

@@ -226,7 +226,7 @@ function NextDays({ entries }: { entries: UpcomingEntry[] }) {
   const zone = shop.timezone;
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table className="table table-cards">
         <thead className="visually-hidden">
           <tr>
             <th scope="col">When</th>
@@ -238,17 +238,21 @@ function NextDays({ entries }: { entries: UpcomingEntry[] }) {
         <tbody>
           {entries.map((entry) => (
             <tr key={`${entry.type}-${entry.booking.id}`}>
-              <td className="nowrap">
-                {formatDate(localDate(entry.dueAt, zone), zone)}{' '}
-                <span className="muted">{formatTime(entry.dueAt, zone)}</span>
+              <td className="nowrap" data-label="When">
+                <span>
+                  {formatDate(localDate(entry.dueAt, zone), zone)}{' '}
+                  <span className="muted">{formatTime(entry.dueAt, zone)}</span>
+                </span>
               </td>
-              <td className="nowrap">
+              <td className="nowrap" data-label="What">
                 <Direction type={entry.type} />
               </td>
-              <td className="nowrap">
+              <td className="nowrap" data-label="Customer">
                 <Link to={`/bookings/${entry.booking.id}`}>{entry.booking.customer.name}</Link>
               </td>
-              <td className="cell-items">{entry.booking.itemSummary}</td>
+              <td className="cell-items" data-label="Items">
+                {entry.booking.itemSummary}
+              </td>
             </tr>
           ))}
         </tbody>
