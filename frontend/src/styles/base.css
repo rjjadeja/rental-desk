@@ -36,7 +36,9 @@
   box-sizing: border-box;
 }
 
+/* Apart from the `font` of the body, because the minifier would merge both into an invalid rule. */
 html {
+  font-stretch: 98%;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -44,12 +46,9 @@ body {
   margin: 0;
   background: var(--counter);
   color: var(--ink);
-  font:
-    400 15px/1.45 'Archivo Variable',
-    'Segoe UI',
-    system-ui,
-    sans-serif;
-  font-stretch: 98%;
+  font-family: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
 }
 
 h1,

@@ -1652,7 +1652,7 @@ export interface components {
       itemId: string;
       itemName: string;
       kind: components['schemas']['ItemKind'];
-      /** @description Current total quantity or number of active units. */
+      /** @description Current total quantity or number of active units that do not need repair. */
       capacity: number;
       /** @description Sum of quantity x hours inside the range, buffer excluded. */
       bookedHours: number;
