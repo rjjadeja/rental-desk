@@ -259,7 +259,30 @@
   text-align: center;
 }
 
+/* On a narrow screen the list is far below the shelves. */
+.basket-bar {
+  display: none;
+}
+
 @media (width <= 1000px) {
+  .basket {
+    scroll-margin-top: 12px;
+  }
+
+  .basket-bar {
+    position: sticky;
+    bottom: 12px;
+    display: block;
+    padding: 12px;
+    border-radius: var(--radius);
+    background: var(--green);
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 25%);
+  }
+
   .storefront-body {
     grid-template-columns: minmax(0, 1fr);
   }

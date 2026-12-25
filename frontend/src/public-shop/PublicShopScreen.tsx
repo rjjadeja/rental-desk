@@ -174,7 +174,13 @@ function Storefront({ shop }: { shop: PublicShop }) {
             </QueryView>
           </div>
 
-          <aside className="basket" aria-label="Your list">
+          {basket.length > 0 && (
+            <a className="basket-bar" href="#your-list">
+              See your list, {plural(basket.length, 'item')}
+            </a>
+          )}
+
+          <aside className="basket" id="your-list" aria-label="Your list">
             <h2>Your list</h2>
             {basket.length === 0 ? (
               <p>
