@@ -6,7 +6,7 @@ Rental Desk runs the counter of a rental shop: it turns a customer's message int
 
 **Live:** [rental-desk.onrender.com](https://rental-desk.onrender.com) · **Customer page:** [/s/demo-rentals](https://rental-desk.onrender.com/s/demo-rentals) · **API docs:** [Swagger UI](https://rental-desk-api-hxav.onrender.com/swagger-ui.html)
 
-**Demo login:** choose "Demo" on the sign in page, or use shop `demo-rentals`, email `owner@demo.example`, password `demo-password`.
+**Demo login:** press "Open the demo shop" on the sign in page, or use shop `demo-rentals`, email `owner@demo.example`, password `demo-password`.
 
 > The API runs on a free plan and sleeps when nobody uses it. The first visit can take a minute or more, and the page tells you while the server wakes up. All demo data is made up and is reset every six hours.
 
