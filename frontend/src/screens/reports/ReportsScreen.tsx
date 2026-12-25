@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, NavLink, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { queries } from '../../api/queries';
 import type { UpcomingEntry } from '../../api/types';
 import { useSession } from '../../auth/AuthProvider';
@@ -41,9 +41,9 @@ export function ReportsScreen() {
         {(Object.keys(REPORTS) as ReportName[])
           .filter((key) => isOwner || !REPORTS[key].ownerOnly)
           .map((key) => (
-            <NavLink key={key} to={`/reports/${key}`} aria-current={key === name ? 'page' : false}>
+            <Link key={key} to={`/reports/${key}`} aria-current={key === name ? 'page' : undefined}>
               {REPORTS[key].name}
-            </NavLink>
+            </Link>
           ))}
       </nav>
       {ownerOnly && !isOwner ? (
