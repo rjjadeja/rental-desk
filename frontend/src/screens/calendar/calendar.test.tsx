@@ -30,7 +30,7 @@ describe('lanes for counted stock', () => {
 
 describe('calendar', () => {
   it('describes each reservation in shop time', async () => {
-    openApp('/calendar');
+    openApp('/calendar?q=zoom');
     const lens = await screen.findByRole('region', { name: 'Standard Zoom Lens 24-70mm' });
     const bars = await within(lens).findAllByRole('link', { name: /LENS-01/ });
     expect(bars[0]).toHaveAccessibleName(
