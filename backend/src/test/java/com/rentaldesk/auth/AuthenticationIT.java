@@ -41,8 +41,8 @@ class AuthenticationIT extends IntegrationTest {
     Api api = visitor();
     Response first = api.post("/api/v1/auth/signup", signup("One@Example.com")).expect(201);
     assertThat(first.text("shop/slug")).isEqualTo("cafe-muller-rentals");
-    assertThat(first.text("shop/advancePercent")).isEqualTo("25.00");
-    assertThat(first.text("shop/pickupTime")).isEqualTo("10:00");
+    assertThat(first.at("shop/settings/advancePercent").asInt()).isEqualTo(25);
+    assertThat(first.text("shop/settings/pickupTime")).isEqualTo("10:00");
     assertThat(first.text("user/email")).isEqualTo("one@example.com");
     api.setToken(first.text("accessToken"));
     assertThat(api.get(ME).expect(200).text("user/role")).isEqualTo("OWNER");

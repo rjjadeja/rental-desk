@@ -65,6 +65,8 @@ class BookingLifecycleIT extends IntegrationTest {
         Map.of(
             "lineId",
             shop.booking(id).text("lines/0/id"),
+            "unitId",
+            shop.booking(id).text("lines/0/units/0/unitId"),
             "note",
             "Torn speaker grille",
             "charge",
@@ -288,7 +290,7 @@ class BookingLifecycleIT extends IntegrationTest {
                 "/api/v1/bookings/" + next + "/lines/" + nextLine + "/units",
                 Map.of("unitIds", List.of(spare)))
             .expect(200);
-    assertThat(moved.text("lines/0/units/0/id")).isEqualTo(spare);
+    assertThat(moved.text("lines/0/units/0/unitId")).isEqualTo(spare);
     shop.act(next, "handover", Map.of()).expect(200);
     shop.act(late, "return", Map.of()).expect(200);
   }
@@ -359,7 +361,7 @@ class BookingLifecycleIT extends IntegrationTest {
     Response booking = shop.booking(id);
     shop.owner
         .put(
-            "/api/v1/items/" + mixer + "/units/" + booking.text("lines/0/units/0/id"),
+            "/api/v1/items/" + mixer + "/units/" + booking.text("lines/0/units/0/unitId"),
             Map.of(
                 "tag",
                 booking.text("lines/0/units/0/tag"),
@@ -382,10 +384,10 @@ class BookingLifecycleIT extends IntegrationTest {
     settings.put("returnTime", "20:00");
     settings.put("holdHours", 48);
     settings.put("quoteValidDays", 3);
-    settings.put("advancePercent", "50.00");
+    settings.put("advancePercent", 50);
     settings.put("lateFee", Map.of("type", "FLAT_PER_DAY", "value", "100.00", "graceMinutes", 0));
     Response saved = shop.owner.put("/api/v1/shop", settings).expect(200);
-    assertThat(saved.text("name")).isEqualTo("Renamed shop");
+    assertThat(saved.text("settings/name")).isEqualTo("Renamed shop");
 
     Response existing = shop.booking(id);
     assertThat(existing.text("advanceDue")).isEqualTo("600.00");
@@ -420,7 +422,7 @@ class BookingLifecycleIT extends IntegrationTest {
     String path = "/api/v1/bookings/" + id + "/damage-reports";
     Map<String, Object> report = new HashMap<>();
     report.put("lineId", shop.booking(id).text("lines/0/id"));
-    report.put("unitId", shop.booking(id).text("lines/0/units/0/id"));
+    report.put("unitId", shop.booking(id).text("lines/0/units/0/unitId"));
     report.put("note", "Torn grille");
     report.put("charge", "250.00");
     report.put("markUnitNeedsRepair", true);
