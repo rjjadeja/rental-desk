@@ -29,7 +29,7 @@ test('a visitor asks for a booking and the shop sees the quote', async ({ page, 
   await page.getByRole('button', { name: /^Add / }).first().click();
   const form = page.getByRole('form', { name: 'Booking request' });
   await form.getByLabel('Your name').fill(visitor);
-  await form.getByLabel('Phone').fill('9800033344');
+  await form.getByLabel('Phone').fill(`98${String(Date.now()).slice(-8)}`);
   await form.getByRole('button', { name: 'Send the request' }).click();
   await expect(page.getByText('Nothing is reserved until then.')).toBeVisible();
 

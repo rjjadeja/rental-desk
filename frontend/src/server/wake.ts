@@ -68,10 +68,18 @@ export function answered(): void {
   if (finish || state !== 'awake') end(true);
 }
 
+function answeredRecently(): boolean {
+  return lastAnswerAt !== null && Date.now() - lastAnswerAt < STALE_MS;
+}
+
+/** How long to wait for an answer. A sleeping server holds the first request while it starts. */
+export function answerLimitMs(): number {
+  return answeredRecently() ? 30_000 : 100_000;
+}
+
 /** Starts the notice when the first request after a quiet time takes longer than 3 seconds. */
 export function watchSlowRequest(): () => void {
-  const fresh = lastAnswerAt !== null && Date.now() - lastAnswerAt < STALE_MS;
-  if (fresh) return () => undefined;
+  if (answeredRecently()) return () => undefined;
   const timer = setTimeout(() => void waitForServer(), SLOW_MS);
   return () => {
     clearTimeout(timer);

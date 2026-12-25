@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockBackend, type MockBackend } from '../mocks/handlers';
 import { seedDemoShop } from '../mocks/seed';
@@ -116,6 +116,30 @@ describe('a sleeping server', () => {
   it('waits for the server and then repeats a read', async () => {
     asleep(1, '/api/v1/shop');
     await expect(getShop()).resolves.toMatchObject({ slug: 'demo-rentals' });
+  });
+
+  it('repeats a quote with the same key when its answer got lost', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(300));
+    server.use(http.post(apiUrl('/api/v1/quotes'), () => delay('infinite'), { once: true }));
+    const sent = count('/api/v1/quotes');
+    const item = backend.db.items.find((i) => i.name === 'Banquet Chair');
+    const booking = await unwrap(
+      client.POST('/api/v1/quotes', {
+        params: { header: { 'Idempotency-Key': 'key-of-the-quote' } },
+        body: {
+          customerId: backend.db.customers[0]?.id ?? '',
+          startAt: new Date(Date.now() + 86_400_000).toISOString(),
+          endAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+          lines: [{ itemId: item?.id ?? '', quantity: 2 }],
+        },
+      }),
+    );
+    expect(booking.status).toBe('QUOTE');
+    expect(sent.map((r) => r.headers.get('Idempotency-Key'))).toEqual([
+      'key-of-the-quote',
+      'key-of-the-quote',
+    ]);
   });
 
   it('asks for the health every 5 seconds until it answers', async () => {

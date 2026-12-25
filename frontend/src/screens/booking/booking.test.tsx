@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { getResponse, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../api/config';
 import { bookingWhere, openApp, watchRequests } from '../../test/app';
 import { server } from '../../test/server';
@@ -116,7 +116,13 @@ describe('return', () => {
   const overdue = (b: Parameters<typeof late>[0] & { endAt: string }) =>
     late(b) && Date.parse(b.endAt) < Date.now();
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('takes items back, records damage and settles the deposit', async () => {
+    // The late fee grows with every day, so the hour decides whether deposit is left over.
+    vi.setSystemTime('2026-03-10T12:00:00+05:30');
     const { user, booking } = await open(overdue, { page: '/return' });
     expect(await screen.findByText(/days? late\. The fee is/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Take back all items' }));

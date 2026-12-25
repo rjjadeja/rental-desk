@@ -1,4 +1,4 @@
-import { answered, waitForServer, watchSlowRequest } from '../server/wake';
+import { answered, answerLimitMs, waitForServer, watchSlowRequest } from '../server/wake';
 import { apiUrl } from './config';
 import { ApiError, NetworkError } from './errors';
 import type { ProblemDetail, Shop, TokenResponse, User } from './types';
@@ -93,7 +93,11 @@ export async function send(request: Request, repeatable: boolean): Promise<Respo
   const attempt = async () => {
     const stopWatching = watchSlowRequest();
     try {
-      const response = await fetch(request.clone());
+      // An answer can get lost on the way. Without a limit the request would wait for ever.
+      const limit = AbortSignal.timeout(answerLimitMs());
+      const response = await fetch(request.clone(), {
+        signal: AbortSignal.any([request.signal, limit]),
+      });
       if (isHostError(response)) return null;
       answered();
       return response;
