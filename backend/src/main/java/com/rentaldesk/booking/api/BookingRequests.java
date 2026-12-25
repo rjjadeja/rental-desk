@@ -20,8 +20,8 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
+import tools.jackson.databind.JsonNode;
 
 /** Request bodies of the booking endpoints. */
 public final class BookingRequests {
@@ -85,7 +85,9 @@ public final class BookingRequests {
       Instant startAt,
       Instant endAt,
       @Size(min = 1, max = 20) List<@NotNull @Valid LineInput> lines,
-      @Schema(implementation = String.class) Optional<@Size(max = 2000) String> notes) {
+      @Schema(implementation = String.class) JsonNode notes) {
+
+    private static final int MAX_NOTES = 2000;
 
     BookingService.Change toChange() {
       if (customerId == null
@@ -102,7 +104,21 @@ public final class BookingRequests {
           endAt,
           lines == null ? null : lines.stream().map(LineInput::toLine).toList(),
           notes != null,
-          notes == null ? null : Texts.optional(notes.orElse(null)));
+          notesText());
+    }
+
+    /** A plain string field could not tell absent notes from notes sent as null. */
+    private String notesText() {
+      if (notes == null || notes.isNull()) {
+        return null;
+      }
+      if (!notes.isString()) {
+        throw ProblemException.invalid("notes", "has a wrong format");
+      }
+      if (notes.stringValue().length() > MAX_NOTES) {
+        throw ProblemException.invalid("notes", "size must be between 0 and " + MAX_NOTES);
+      }
+      return Texts.optional(notes.stringValue());
     }
   }
 

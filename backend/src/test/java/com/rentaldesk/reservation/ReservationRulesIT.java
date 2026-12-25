@@ -113,14 +113,14 @@ class ReservationRulesIT extends IntegrationTest {
     Response booking =
         shop.hold(start, end, Map.of("itemId", item, "quantity", 1, "unitIds", List.of(second)))
             .expect(201);
-    assertThat(booking.text("lines/0/units/0/id")).isEqualTo(second);
+    assertThat(booking.text("lines/0/units/0/unitId")).isEqualTo(second);
     shop.hold(start, end, Map.of("itemId", item, "quantity", 1, "unitIds", List.of(second)))
         .expect(409, CONFLICT);
     shop.hold(start, end, Map.of("itemId", item, "quantity", 1, "unitIds", List.of(other)))
         .expect(422, "UNIT_SELECTION_INVALID");
     shop.hold(start, end, Map.of("itemId", item, "quantity", 1, "unitIds", List.of(first, second)))
         .expect(422, "UNIT_SELECTION_INVALID");
-    assertThat(shop.hold(start, end, line(item, 1)).expect(201).text("lines/0/units/0/id"))
+    assertThat(shop.hold(start, end, line(item, 1)).expect(201).text("lines/0/units/0/unitId"))
         .isEqualTo(first);
   }
 
@@ -237,14 +237,23 @@ class ReservationRulesIT extends IntegrationTest {
             .patch(path, Map.of("version", version, "notes", "x"))
             .expect(409, "STALE_VERSION");
     assertThat(stale.at("currentVersion").asInt()).isEqualTo(edited.at("version").asInt());
-    Response cleared =
+    Response shorter =
         shop.owner
             .patch(
-                path, "{\"version\": " + stale.at("currentVersion").asInt() + ", \"notes\": null}")
+                path,
+                Map.of("version", edited.at("version").asInt(), "endAt", jan(11, 18).toString()))
+            .expect(200);
+    assertThat(shorter.text("notes")).isEqualTo("Call first");
+    Response cleared =
+        shop.owner
+            .patch(path, "{\"version\": " + shorter.at("version").asInt() + ", \"notes\": null}")
             .expect(200);
     assertThat(cleared.at("notes").isNull()).isTrue();
     shop.owner
         .patch(path, Map.of("version", cleared.at("version").asInt()))
+        .expect(400, "VALIDATION_FAILED");
+    shop.owner
+        .patch(path, Map.of("version", cleared.at("version").asInt(), "notes", 5))
         .expect(400, "VALIDATION_FAILED");
   }
 
