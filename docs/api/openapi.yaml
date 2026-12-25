@@ -6312,7 +6312,7 @@ components:
           $ref: '#/components/schemas/ItemKind'
         capacity:
           type: integer
-          description: Current total quantity or number of active units.
+          description: Current total quantity or number of active units that do not need repair.
         bookedHours:
           type: number
           description: Sum of quantity x hours inside the range, buffer excluded.
