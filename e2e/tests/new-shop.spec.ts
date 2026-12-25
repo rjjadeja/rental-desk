@@ -51,7 +51,7 @@ test('a new shop signs up and completes its first rental', async ({ page }) => {
     await page
       .getByLabel('Message from the customer')
       .fill(
-        `Hello, I need 30 garden chairs and 1 projector from ${dateFromToday(0)} to ${dateFromToday(2)}. Asha Nair, 9800011122`,
+        `Hello, I need 30 garden chairs and 1 projector from ${dateFromToday(1)} to ${dateFromToday(3)}. Asha Nair, 9800011122`,
       );
     await page.getByRole('button', { name: 'Read the message' }).click();
     await expect(page.getByText('What the customer wrote')).toBeVisible();
@@ -62,6 +62,8 @@ test('a new shop signs up and completes its first rental', async ({ page }) => {
     for (const confirm of await sheet.getByRole('button', { name: /^Yes, / }).all()) {
       await confirm.click();
     }
+    // The built in rules leave the name to a person.
+    await sheet.getByLabel('Name', { exact: true }).fill('Asha Nair');
     await sheet.getByRole('button', { name: 'Create quote' }).click();
     await expect(page).toHaveURL(/\/bookings\/[0-9a-f-]{36}$/);
   });

@@ -10,6 +10,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
+    actionTimeout: 15_000,
     baseURL: process.env.WEB_URL ?? 'http://localhost:5181',
     // An installed browser such as msedge or chrome saves the download of one.
     channel: process.env.BROWSER_CHANNEL,
