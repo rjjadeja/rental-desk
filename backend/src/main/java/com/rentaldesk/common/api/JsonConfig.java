@@ -1,0 +1,53 @@
+package com.rentaldesk.common.api;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.rentaldesk.common.domain.Money;
+import java.math.BigDecimal;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.BeanProperty;
+import tools.jackson.databind.JacksonModule;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ser.std.StdSerializer;
+
+@Configuration(proxyBeanMethods = false)
+class JsonConfig {
+
+  @Bean
+  JacksonModule moneyModule() {
+    return new SimpleModule("money").addSerializer(BigDecimal.class, new AmountSerializer(false));
+  }
+
+  /**
+   * Writes amounts as strings with two decimals. A property annotated with the shape NUMBER, for
+   * example a percentage, stays a number.
+   */
+  private static final class AmountSerializer extends StdSerializer<BigDecimal> {
+
+    private final boolean asNumber;
+
+    AmountSerializer(boolean asNumber) {
+      super(BigDecimal.class);
+      this.asNumber = asNumber;
+    }
+
+    @Override
+    public ValueSerializer<?> createContextual(
+        SerializationContext context, BeanProperty property) {
+      JsonFormat.Value format = findFormatOverrides(context, property, BigDecimal.class);
+      return new AmountSerializer(format != null && format.getShape() == JsonFormat.Shape.NUMBER);
+    }
+
+    @Override
+    public void serialize(BigDecimal value, JsonGenerator output, SerializationContext context) {
+      if (asNumber) {
+        output.writeNumber(value);
+      } else {
+        output.writeString(Money.round(value).toPlainString());
+      }
+    }
+  }
+}
