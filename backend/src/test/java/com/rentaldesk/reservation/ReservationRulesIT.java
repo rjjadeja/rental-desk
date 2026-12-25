@@ -4,7 +4,6 @@ import static com.rentaldesk.support.TestShop.line;
 import static com.rentaldesk.support.TestShop.order;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.rentaldesk.booking.domain.ReservationMaintenance;
 import com.rentaldesk.support.Api.Response;
 import com.rentaldesk.support.IntegrationTest;
 import com.rentaldesk.support.TestShop;
@@ -18,14 +17,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /** Buffers, limits, expiry and idempotency of bookings and quotes. */
 class ReservationRulesIT extends IntegrationTest {
 
   private static final String CONFLICT = "RESERVATION_CONFLICT";
-
-  @Autowired private ReservationMaintenance maintenance;
 
   @AfterEach
   void nothingOverlaps() {
@@ -162,7 +158,7 @@ class ReservationRulesIT extends IntegrationTest {
     String quote = shop.quote(jan(20, 10), jan(21, 18), line(item, 1)).expect(201).id();
 
     clock.advance(Duration.ofHours(25));
-    maintenance.expireDue();
+    expireAllDue();
     shop.signIn();
     assertThat(shop.booking(hold).text("status")).isEqualTo("EXPIRED");
     assertThat(shop.booking(quote).text("status")).isEqualTo("QUOTE");
@@ -172,7 +168,7 @@ class ReservationRulesIT extends IntegrationTest {
     Response late = shop.booking(quote);
     assertThat(late.at("allowedActions").toString()).doesNotContain("ACCEPT");
     shop.owner.post("/api/v1/quotes/" + quote + "/accept", null).expect(409, "QUOTE_EXPIRED");
-    maintenance.expireDue();
+    expireAllDue();
     assertThat(shop.booking(quote).text("status")).isEqualTo("EXPIRED");
   }
 

@@ -5,7 +5,6 @@ import static com.rentaldesk.support.TestShop.order;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.rentaldesk.booking.domain.ReservationMaintenance;
 import com.rentaldesk.common.infra.Sql;
 import com.rentaldesk.support.Api.Response;
 import com.rentaldesk.support.IntegrationTest;
@@ -38,7 +37,6 @@ class ReservationConcurrencyIT extends IntegrationTest {
 
   private static final int PARALLEL = 20;
 
-  @Autowired private ReservationMaintenance maintenance;
   @Autowired private TransactionTemplate transaction;
 
   @AfterEach
@@ -187,6 +185,7 @@ class ReservationConcurrencyIT extends IntegrationTest {
     Instant deadline = Instant.parse(shop.booking(id).text("holdExpiresAt"));
     clock.set(deadline.minusSeconds(10));
     shop.signIn();
+    expireAllDue();
     clock.set(deadline.minusMillis(30));
 
     List<Response> responses =
@@ -209,7 +208,7 @@ class ReservationConcurrencyIT extends IntegrationTest {
       assertThat(activeUnitReservations(shop)).isEqualTo(1);
     } else {
       responses.getFirst().expect(409);
-      maintenance.expireDue();
+      expireAllDue();
       assertThat(shop.booking(id).text("status")).isEqualTo("EXPIRED");
       assertThat(activeUnitReservations(shop)).isZero();
     }

@@ -3,7 +3,6 @@ package com.rentaldesk.booking;
 import static com.rentaldesk.support.TestShop.line;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.rentaldesk.booking.domain.ReservationMaintenance;
 import com.rentaldesk.support.Api.Response;
 import com.rentaldesk.support.IntegrationTest;
 import com.rentaldesk.support.TestShop;
@@ -17,14 +16,11 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /** The way of a booking from hold to settled deposit, with the amounts of the design. */
 class BookingLifecycleIT extends IntegrationTest {
 
   private static final String NOT_ALLOWED = "ACTION_NOT_ALLOWED_IN_STATUS";
-
-  @Autowired private ReservationMaintenance maintenance;
 
   private TestShop shop;
   private String speaker;

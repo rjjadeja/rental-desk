@@ -22,15 +22,17 @@ public class MaintenanceQueries {
   /** A booking with its shop. */
   public record Candidate(UUID tenantId, UUID bookingId) {}
 
+  /** The longest overdue come first, so that a full run never leaves one waiting for ever. */
   public List<Candidate> pastDeadline(Instant now, int limit) {
     return jdbc.sql(
             """
-            SELECT b.tenant_id, b.id AS booking_id FROM booking b
+            SELECT b.tenant_id, b.id AS booking_id, b.hold_expires_at AS deadline FROM booking b
             WHERE b.status = 'HOLD' AND b.hold_expires_at <= :now
             UNION ALL
-            SELECT b.tenant_id, b.id FROM booking b
+            SELECT b.tenant_id, b.id, q.valid_until FROM booking b
             JOIN quote q ON q.tenant_id = b.tenant_id AND q.id = b.id
             WHERE b.status = 'QUOTE' AND q.valid_until <= :now
+            ORDER BY deadline
             LIMIT :limit
             """)
         .param("now", Sql.time(now))

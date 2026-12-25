@@ -3,7 +3,6 @@ package com.rentaldesk.jobs;
 import static com.rentaldesk.support.TestShop.line;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.rentaldesk.booking.domain.ReservationMaintenance;
 import com.rentaldesk.common.domain.TimeSource;
 import com.rentaldesk.demo.domain.DemoResetService;
 import com.rentaldesk.jobs.domain.ScheduledJobs;
@@ -20,7 +19,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class ScheduledJobsIT extends IntegrationTest {
 
-  @Autowired private ReservationMaintenance maintenance;
   @Autowired private CleanupQueries cleanup;
   @Autowired private PhotoStore photos;
   @Autowired private DemoResetService demo;

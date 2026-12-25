@@ -2,6 +2,7 @@ package com.rentaldesk.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.rentaldesk.booking.domain.ReservationMaintenance;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -45,6 +46,7 @@ public abstract class IntegrationTest {
   @Autowired protected MutableClock clock;
   @Autowired protected SwitchableLlmClient model;
   @Autowired protected JdbcClient jdbc;
+  @Autowired protected ReservationMaintenance maintenance;
 
   @TestConfiguration(proxyBeanMethods = false)
   static class TestBeans {
@@ -108,6 +110,14 @@ public abstract class IntegrationTest {
   /** A moment in January 2027 in the timezone of the test shops. The clock starts on the 5th. */
   protected static Instant jan(int day, int hour) {
     return LocalDate.of(2027, 1, 1).plusDays(day - 1L).atTime(hour, 0).atZone(KOLKATA).toInstant();
+  }
+
+  /** One run takes a limited number, and other tests leave bookings behind. */
+  protected void expireAllDue() {
+    int found;
+    do {
+      found = maintenance.expireDue();
+    } while (found > 0);
   }
 
   /** Looks for double bookings in the whole database, without trusting the application. */
