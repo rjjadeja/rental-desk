@@ -97,6 +97,7 @@ class DemoShopIT extends IntegrationTest {
   void theLateLensStoryWorks() {
     maintenance.lengthenOverdue();
     clock.set(jan(5, 13));
+    signIn();
     Response overdue = owner.get("/api/v1/reports/overdue");
     String late = overdue.text("items/1/booking/id");
     String waiting = overdue.text("items/1/affectedBookings/0/id");
@@ -127,6 +128,9 @@ class DemoShopIT extends IntegrationTest {
 
   @Test
   void theFullCycleWorksWithTheDemoAccount() {
+    // The first mixer is still out with the oldest late booking.
+    String late = owner.get("/api/v1/reports/overdue").text("items/0/booking/id");
+    owner.post("/api/v1/bookings/" + late + "/return", Map.of()).expect(200);
     Response enquiry =
         owner
             .post(
@@ -169,9 +173,14 @@ class DemoShopIT extends IntegrationTest {
         .post(
             path + "/damage-reports",
             Map.of(
-                "lineId", returned.text("lines/0/id"),
-                "note", "Torn grille",
-                "charge", "1500.00"))
+                "lineId",
+                returned.text("lines/0/id"),
+                "unitId",
+                returned.text("lines/0/units/0/unitId"),
+                "note",
+                "Torn grille",
+                "charge",
+                "1500.00"))
         .expect(201);
     Response closed = owner.post(path + "/close", Map.of("refundMethod", "UPI")).expect(200);
 
