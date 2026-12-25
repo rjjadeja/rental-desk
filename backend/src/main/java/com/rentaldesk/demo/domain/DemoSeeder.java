@@ -375,7 +375,7 @@ class DemoSeeder {
         end = now.plus(ASSUMED_DELAY);
       }
       end = end.plus(Duration.ofHours(stock.bufferHours()));
-      Instant next = nextStart(tag);
+      Instant next = tag == null ? null : nextStart(tag);
       return new ReservedPeriod(
           times.period().startAt(), next != null && next.isBefore(end) ? next : end);
     }

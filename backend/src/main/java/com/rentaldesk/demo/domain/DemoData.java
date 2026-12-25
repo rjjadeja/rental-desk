@@ -142,9 +142,7 @@ final class DemoData {
               second ? firstDay + 1 : firstDay + 2,
               true,
               index % 5 == 2,
-              index % 6 == 3
-                  ? new Damage("Lens mount cover missing", new BigDecimal("750.00"))
-                  : null,
+              index == 3 ? new Damage("Lens mount cover missing", new BigDecimal("750.00")) : null,
               picks.get(index));
         })
         .toList();
