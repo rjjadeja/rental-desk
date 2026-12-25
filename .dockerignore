@@ -1,0 +1,6 @@
+# Only the backend sources are needed for the API image.
+*
+!backend/pom.xml
+!backend/lombok.config
+!backend/.mvn
+!backend/src/main
