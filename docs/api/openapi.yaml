@@ -1,0 +1,6717 @@
+openapi: 3.1.0
+info:
+  title: Rental Desk API
+  version: 1.0.0
+  summary: Bookings, deposits and returns for shops that rent things by date.
+  description: |
+    REST API of Rental Desk.
+
+    - **Time.** Timestamps are RFC 3339 with an offset. Responses use UTC. Dates without a time are local days in the shop timezone.
+    - **Periods.** Every period is half open: the start belongs to it, the end does not. A reservation lasts from the rental start to the rental end plus the item buffer.
+    - **Rental days.** Local calendar days touched by the rental, first and last included. 14th to 16th is three days.
+    - **Money.** Decimal strings in the shop currency, never floating point numbers.
+    - **Errors.** `application/problem+json` with a stable `code`. Each error response lists its codes in `x-error-codes`.
+    - **Tenancy.** The shop comes from the access token, or from the slug for public endpoints. A resource of another shop is always 404.
+    - **Idempotency.** Endpoints with the `Idempotency-Key` header return the stored response when the same request is repeated within 24 hours. Only successful responses are stored.
+    - **Unknown properties** in a request body are rejected.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: http://localhost:8081
+  description: Local Docker Compose
+security:
+- bearerAuth: []
+tags:
+- name: Auth
+  description: Signup, sign in and sessions
+- name: Shop
+  description: Shop settings
+- name: Users
+  description: Staff accounts, owner only
+- name: Catalogue
+  description: Items and units
+- name: Availability
+  description: What is free and when
+- name: Customers
+  description: Customer records
+- name: Quotes
+  description: Enquiries and quotes
+- name: Bookings
+  description: Booking lifecycle
+- name: Ledger
+  description: Payments, damage and photos
+- name: Reports
+  description: Operational and financial reports
+- name: Public
+  description: Shop page for customers, no sign in, rate limited
+- name: System
+  description: Operations
+paths:
+  /api/v1/auth/signup:
+    post:
+      operationId: signup
+      tags:
+      - Auth
+      summary: Create a shop and its owner
+      description: Creates the shop with default settings and signs the owner in. An unknown timezone or a reserved slug is `VALIDATION_FAILED`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `SLUG_TAKEN`.'
+          x-error-codes:
+          - SLUG_TAKEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      tags:
+      - Auth
+      summary: Sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `INVALID_CREDENTIALS`.'
+          x-error-codes:
+          - INVALID_CREDENTIALS
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `SHOP_REQUIRED`.'
+          x-error-codes:
+          - SHOP_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshToken
+      tags:
+      - Auth
+      summary: Exchange a refresh token for a new pair
+      description: The token sent is used up. Using it again after 10 seconds revokes the whole session.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `REFRESH_TOKEN_INVALID`.'
+          x-error-codes:
+          - REFRESH_TOKEN_INVALID
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - Auth
+      summary: End the session
+      description: Revokes every refresh token of the session. An unknown token also returns 204.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/me:
+    get:
+      operationId: getMe
+      tags:
+      - Auth
+      summary: Current user and shop
+      x-required-role: ANY
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/shop:
+    get:
+      operationId: getShop
+      tags:
+      - Shop
+      summary: Shop settings
+      x-required-role: ANY
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shop'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    put:
+      operationId: updateShop
+      tags:
+      - Shop
+      summary: Replace the shop settings
+      description: New values apply to quotes and bookings created afterwards. A returnTime that is not later than pickupTime, or a percent above
+        500, is `VALIDATION_FAILED`.
+      x-required-role: OWNER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopSettings'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shop'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      tags:
+      - Users
+      summary: List users
+      description: Ordered by name.
+      x-required-role: OWNER
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfUser'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      operationId: createUser
+      tags:
+      - Users
+      summary: Add a user
+      x-required-role: OWNER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `EMAIL_TAKEN`.'
+          x-error-codes:
+          - EMAIL_TAKEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/users/{userId}:
+    patch:
+      operationId: updateUser
+      tags:
+      - Users
+      summary: Change or deactivate a user
+      description: '`DEMO_RESTRICTED` applies to the seeded users of the demo shop.'
+      x-required-role: OWNER
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`, `DEMO_RESTRICTED`.'
+          x-error-codes:
+          - FORBIDDEN
+          - DEMO_RESTRICTED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `LAST_OWNER`.'
+          x-error-codes:
+          - LAST_OWNER
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/items:
+    get:
+      operationId: listItems
+      tags:
+      - Catalogue
+      summary: List items
+      x-required-role: ANY
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 120
+        description: Part of the name, case ignored.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ItemKind'
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: true
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - name,asc
+          - name,desc
+          - dailyRate,asc
+          - dailyRate,desc
+          default: name,asc
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfItem'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      operationId: createItem
+      tags:
+      - Catalogue
+      summary: Add an item
+      x-required-role: OWNER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ITEM_NAME_TAKEN`.'
+          x-error-codes:
+          - ITEM_NAME_TAKEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `ITEM_KIND_MISMATCH`.'
+          x-error-codes:
+          - ITEM_KIND_MISMATCH
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/items/{itemId}:
+    get:
+      operationId: getItem
+      tags:
+      - Catalogue
+      summary: Read an item
+      x-required-role: ANY
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    put:
+      operationId: updateItem
+      tags:
+      - Catalogue
+      summary: Replace an item
+      x-required-role: OWNER
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ITEM_NAME_TAKEN`, `HAS_ACTIVE_RESERVATIONS`, `QUANTITY_BELOW_RESERVED`, `STALE_VERSION`.'
+          x-error-codes:
+          - ITEM_NAME_TAKEN
+          - HAS_ACTIVE_RESERVATIONS
+          - QUANTITY_BELOW_RESERVED
+          - STALE_VERSION
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `ITEM_KIND_MISMATCH`.'
+          x-error-codes:
+          - ITEM_KIND_MISMATCH
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    delete:
+      operationId: deactivateItem
+      tags:
+      - Catalogue
+      summary: Deactivate an item
+      description: Sets active=false. Repeating the call returns 204.
+      x-required-role: OWNER
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `HAS_ACTIVE_RESERVATIONS`.'
+          x-error-codes:
+          - HAS_ACTIVE_RESERVATIONS
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/items/{itemId}/units:
+    get:
+      operationId: listUnits
+      tags:
+      - Catalogue
+      summary: List the units of an item
+      description: Ordered by tag. Empty for a BULK item.
+      x-required-role: ANY
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Both when absent.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfItemUnit'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      operationId: createUnit
+      tags:
+      - Catalogue
+      summary: Add a unit
+      x-required-role: OWNER
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemUnit'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `UNIT_TAG_TAKEN`.'
+          x-error-codes:
+          - UNIT_TAG_TAKEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `ITEM_KIND_MISMATCH`.'
+          x-error-codes:
+          - ITEM_KIND_MISMATCH
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/items/{itemId}/units/{unitId}:
+    put:
+      operationId: updateUnit
+      tags:
+      - Catalogue
+      summary: Replace a unit
+      x-required-role: OWNER
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemUnit'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `UNIT_TAG_TAKEN`, `HAS_ACTIVE_RESERVATIONS`.'
+          x-error-codes:
+          - UNIT_TAG_TAKEN
+          - HAS_ACTIVE_RESERVATIONS
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    delete:
+      operationId: deactivateUnit
+      tags:
+      - Catalogue
+      summary: Deactivate a unit
+      description: Sets active=false. Repeating the call returns 204.
+      x-required-role: OWNER
+      parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: unitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `HAS_ACTIVE_RESERVATIONS`.'
+          x-error-codes:
+          - HAS_ACTIVE_RESERVATIONS
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/availability:
+    get:
+      operationId: getAvailability
+      tags:
+      - Availability
+      summary: Free quantity and units for a period
+      x-required-role: ANY
+      parameters:
+      - name: itemId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+        description: Rental start.
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+        description: Rental end, without the buffer.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/availability/calendar:
+    get:
+      operationId: getAvailabilityCalendar
+      tags:
+      - Availability
+      summary: Calendar of one item
+      x-required-role: ANY
+      parameters:
+      - name: itemId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First local day.
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Last local day, inclusive. At most 92 days in total.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityCalendar'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/customers:
+    get:
+      operationId: listCustomers
+      tags:
+      - Customers
+      summary: List customers
+      description: Ordered by name.
+      x-required-role: ANY
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 120
+        description: Part of the name, phone or email, case ignored.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfCustomer'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      operationId: createCustomer
+      tags:
+      - Customers
+      summary: Add a customer
+      x-required-role: ANY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/customers/{customerId}:
+    get:
+      operationId: getCustomer
+      tags:
+      - Customers
+      summary: Read a customer
+      description: The booking history is `GET /bookings?customerId=`.
+      x-required-role: ANY
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    put:
+      operationId: updateCustomer
+      tags:
+      - Customers
+      summary: Replace a customer
+      x-required-role: ANY
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/enquiries/parse:
+    post:
+      operationId: parseEnquiry
+      tags:
+      - Quotes
+      summary: Read a pasted enquiry
+      description: 'Uses the language model when it is configured and answers in time, and the rule based parser otherwise. Provider problems
+        are never an error: the result has `mode: FALLBACK`. Nothing is booked and no quote is created.'
+      x-required-role: ANY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnquiryParseRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnquiryParseResult'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/quotes:
+    post:
+      operationId: createQuote
+      tags:
+      - Quotes
+      summary: Create a quote
+      description: Creates a booking in status QUOTE. It reserves nothing, so it also succeeds when the items are taken for these dates; `lines[].availableNow`
+        tells.
+      x-required-role: ANY
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ITEM_INACTIVE`.'
+          x-error-codes:
+          - ITEM_INACTIVE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`, `START_IN_PAST`, `UNKNOWN_REFERENCE`, `DUPLICATE_ITEM`, `QUANTITY_EXCEEDS_STOCK`, `AMOUNT_TOO_LARGE`,
+            `IDEMPOTENCY_KEY_REUSED`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          - START_IN_PAST
+          - UNKNOWN_REFERENCE
+          - DUPLICATE_ITEM
+          - QUANTITY_EXCEEDS_STOCK
+          - AMOUNT_TOO_LARGE
+          - IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/quotes/{quoteId}/accept:
+    post:
+      operationId: acceptQuote
+      tags:
+      - Quotes
+      summary: Accept a quote and hold the items
+      description: QUOTE to HOLD. The quote id equals the booking id. Prices stay as quoted. No request body.
+      x-required-role: ANY
+      parameters:
+      - name: quoteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ITEM_INACTIVE`, `RESERVATION_CONFLICT`, `INVALID_TRANSITION`, `QUOTE_EXPIRED`.'
+          x-error-codes:
+          - ITEM_INACTIVE
+          - RESERVATION_CONFLICT
+          - INVALID_TRANSITION
+          - QUOTE_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings:
+    get:
+      operationId: listBookings
+      tags:
+      - Bookings
+      summary: List bookings
+      x-required-role: ANY
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: status
+        in: query
+        required: false
+        explode: true
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingStatus'
+        description: May be repeated.
+      - name: customerId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 120
+        description: Part of the reference or customer name, case ignored.
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Bookings that end on or after this local day.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Bookings that start on or before this local day.
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - startAt,asc
+          - startAt,desc
+          - createdAt,desc
+          default: createdAt,desc
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfBookingSummary'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      operationId: createBooking
+      tags:
+      - Bookings
+      summary: Create a booking and hold the items
+      description: Creates a booking directly in status HOLD and reserves the stock in the same transaction.
+      x-required-role: ANY
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ITEM_INACTIVE`, `RESERVATION_CONFLICT`.'
+          x-error-codes:
+          - ITEM_INACTIVE
+          - RESERVATION_CONFLICT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: urn:rental-desk:problem:reservation-conflict
+                title: Not available for these dates
+                status: 409
+                detail: 'Full Frame Camera Body: 1 requested, 0 available.'
+                instance: /api/v1/bookings
+                code: RESERVATION_CONFLICT
+                traceId: 4bf92f3577b34da6
+                conflicts:
+                - itemId: 3b6f0c1e-6a55-4a3e-9b1f-0a3f6d2f9c01
+                  itemName: Full Frame Camera Body
+                  unitId: null
+                  unitTag: null
+                  requested: 1
+                  available: 0
+                  periods:
+                  - from: '2027-01-14T04:30:00Z'
+                    to: '2027-01-16T16:30:00Z'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`, `START_IN_PAST`, `UNKNOWN_REFERENCE`, `DUPLICATE_ITEM`, `QUANTITY_EXCEEDS_STOCK`, `UNIT_SELECTION_INVALID`,
+            `AMOUNT_TOO_LARGE`, `IDEMPOTENCY_KEY_REUSED`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          - START_IN_PAST
+          - UNKNOWN_REFERENCE
+          - DUPLICATE_ITEM
+          - QUANTITY_EXCEEDS_STOCK
+          - UNIT_SELECTION_INVALID
+          - AMOUNT_TOO_LARGE
+          - IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}:
+    get:
+      operationId: getBooking
+      tags:
+      - Bookings
+      summary: Read a booking
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    patch:
+      operationId: updateBooking
+      tags:
+      - Bookings
+      summary: Edit a booking
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ITEM_INACTIVE`, `ACTION_NOT_ALLOWED_IN_STATUS`, `STALE_VERSION`.'
+          x-error-codes:
+          - ITEM_INACTIVE
+          - ACTION_NOT_ALLOWED_IN_STATUS
+          - STALE_VERSION
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`, `START_IN_PAST`, `UNKNOWN_REFERENCE`, `DUPLICATE_ITEM`, `QUANTITY_EXCEEDS_STOCK`, `AMOUNT_TOO_LARGE`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          - START_IN_PAST
+          - UNKNOWN_REFERENCE
+          - DUPLICATE_ITEM
+          - QUANTITY_EXCEEDS_STOCK
+          - AMOUNT_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/history:
+    get:
+      operationId: listBookingHistory
+      tags:
+      - Bookings
+      summary: Audit entries of a booking
+      description: Newest first.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfHistoryEntry'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/confirm:
+    post:
+      operationId: confirmBooking
+      tags:
+      - Bookings
+      summary: Record the advance and confirm
+      description: HOLD to CONFIRMED.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `INVALID_TRANSITION`, `HOLD_EXPIRED`.'
+          x-error-codes:
+          - INVALID_TRANSITION
+          - HOLD_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `ADVANCE_OUT_OF_RANGE`, `PAYMENT_METHOD_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`.'
+          x-error-codes:
+          - ADVANCE_OUT_OF_RANGE
+          - PAYMENT_METHOD_REQUIRED
+          - IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/handover:
+    post:
+      operationId: handOverBooking
+      tags:
+      - Bookings
+      summary: Hand the items over
+      description: CONFIRMED to HANDED_OVER. Before the start time the reservation is lengthened to start now, which can fail with `RESERVATION_CONFLICT`.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `RESERVATION_CONFLICT`, `INVALID_TRANSITION`, `DEPOSIT_NOT_COLLECTED`, `RENTAL_PERIOD_ENDED`, `ITEMS_NOT_RETURNED`,
+            `UNIT_NEEDS_REPAIR`.'
+          x-error-codes:
+          - RESERVATION_CONFLICT
+          - INVALID_TRANSITION
+          - DEPOSIT_NOT_COLLECTED
+          - RENTAL_PERIOD_ENDED
+          - ITEMS_NOT_RETURNED
+          - UNIT_NEEDS_REPAIR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/return:
+    post:
+      operationId: returnBooking
+      tags:
+      - Bookings
+      summary: Take the items back
+      description: HANDED_OVER to RETURNED. All items come back together. A late fee is added automatically. `lateFeeOverride` needs the OWNER
+        role.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `INVALID_TRANSITION`.'
+          x-error-codes:
+          - INVALID_TRANSITION
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_RETURN_TIME`, `INVALID_LATE_FEE_OVERRIDE`.'
+          x-error-codes:
+          - INVALID_RETURN_TIME
+          - INVALID_LATE_FEE_OVERRIDE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/close:
+    post:
+      operationId: closeBooking
+      tags:
+      - Bookings
+      summary: Settle the deposit and close
+      description: RETURNED to CLOSED. `writeOff` needs the OWNER role.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `INVALID_TRANSITION`, `BALANCE_OUTSTANDING`.'
+          x-error-codes:
+          - INVALID_TRANSITION
+          - BALANCE_OUTSTANDING
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `PAYMENT_METHOD_REQUIRED`.'
+          x-error-codes:
+          - PAYMENT_METHOD_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/cancel:
+    post:
+      operationId: cancelBooking
+      tags:
+      - Bookings
+      summary: Cancel
+      description: QUOTE, HOLD or CONFIRMED to CANCELLED. Frees the stock.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `INVALID_TRANSITION`.'
+          x-error-codes:
+          - INVALID_TRANSITION
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `REFUND_EXCEEDS_PAID`, `PAYMENT_METHOD_REQUIRED`.'
+          x-error-codes:
+          - REFUND_EXCEEDS_PAID
+          - PAYMENT_METHOD_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/lines/{lineId}/units:
+    put:
+      operationId: reassignUnits
+      tags:
+      - Bookings
+      summary: Change the reserved units of a line
+      description: Allowed in HOLD and CONFIRMED. Used when a unit is still out or needs repair.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReassignUnitsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `RESERVATION_CONFLICT`, `ACTION_NOT_ALLOWED_IN_STATUS`.'
+          x-error-codes:
+          - RESERVATION_CONFLICT
+          - ACTION_NOT_ALLOWED_IN_STATUS
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `UNIT_SELECTION_INVALID`.'
+          x-error-codes:
+          - UNIT_SELECTION_INVALID
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/payments:
+    post:
+      operationId: recordPayment
+      tags:
+      - Ledger
+      summary: Record a balance or deposit payment
+      description: BALANCE is allowed in CONFIRMED, HANDED_OVER and RETURNED. DEPOSIT_IN is allowed in CONFIRMED.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ACTION_NOT_ALLOWED_IN_STATUS`.'
+          x-error-codes:
+          - ACTION_NOT_ALLOWED_IN_STATUS
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `PAYMENT_EXCEEDS_DUE`, `IDEMPOTENCY_KEY_REUSED`.'
+          x-error-codes:
+          - PAYMENT_EXCEEDS_DUE
+          - IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/bookings/{bookingId}/damage-reports:
+    post:
+      operationId: createDamageReport
+      tags:
+      - Ledger
+      summary: Record damage
+      description: Allowed in RETURNED.
+      x-required-role: ANY
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DamageReportCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetail'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ACTION_NOT_ALLOWED_IN_STATUS`.'
+          x-error-codes:
+          - ACTION_NOT_ALLOWED_IN_STATUS
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `UNKNOWN_REFERENCE`, `UNIT_SELECTION_INVALID`, `AMOUNT_TOO_LARGE`, `PHOTO_NOT_USABLE`, `IDEMPOTENCY_KEY_REUSED`.'
+          x-error-codes:
+          - UNKNOWN_REFERENCE
+          - UNIT_SELECTION_INVALID
+          - AMOUNT_TOO_LARGE
+          - PHOTO_NOT_USABLE
+          - IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/photos:
+    post:
+      operationId: uploadPhoto
+      tags:
+      - Ledger
+      summary: Upload a damage photo
+      description: Attach the returned id to a damage report within 24 hours or the photo is deleted.
+      x-required-role: ANY
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: JPEG, PNG or WebP, at most 1 MB.
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `PHOTO_QUOTA_EXCEEDED`.'
+          x-error-codes:
+          - PHOTO_QUOTA_EXCEEDED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_IMAGE`.'
+          x-error-codes:
+          - INVALID_IMAGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/photos/{photoId}:
+    get:
+      operationId: getPhoto
+      tags:
+      - Ledger
+      summary: Read a photo
+      description: 'Sent with `Cache-Control: private, max-age=3600` and `X-Content-Type-Options: nosniff`.'
+      x-required-role: ANY
+      parameters:
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+            image/png:
+              schema:
+                type: string
+                contentMediaType: image/png
+            image/webp:
+              schema:
+                type: string
+                contentMediaType: image/webp
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/reports/upcoming:
+    get:
+      operationId: getUpcoming
+      tags:
+      - Reports
+      summary: Handovers and returns due soon
+      description: Ordered by dueAt. Includes confirmed bookings whose start has passed. Overdue returns are in their own report.
+      x-required-role: ANY
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 7
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - HANDOVER
+          - RETURN
+        description: Both when absent.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfUpcomingEntry'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/reports/overdue:
+    get:
+      operationId: getOverdue
+      tags:
+      - Reports
+      summary: Overdue returns
+      description: Longest overdue first.
+      x-required-role: ANY
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfOverdueEntry'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/reports/revenue:
+    get:
+      operationId: getRevenue
+      tags:
+      - Reports
+      summary: Revenue by month
+      x-required-role: OWNER
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        description: 'First month. Default: five months before `to`.'
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        description: 'Last month, inclusive. Default: the current month. At most 24 months in total.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueReport'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/reports/utilisation:
+    get:
+      operationId: getUtilisation
+      tags:
+      - Reports
+      summary: Utilisation by item
+      description: Highest utilisation first, then by name.
+      x-required-role: OWNER
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: 'Default: 29 days before `to`.'
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: 'Inclusive. Default: today. At most 366 days in total.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfUtilisationEntry'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: 'Codes: `UNAUTHENTICATED`, `TOKEN_EXPIRED`.'
+          x-error-codes:
+          - UNAUTHENTICATED
+          - TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Codes: `FORBIDDEN`.'
+          x-error-codes:
+          - FORBIDDEN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/public/config:
+    get:
+      operationId: getPublicConfig
+      tags:
+      - Public
+      summary: Demo settings for the sign in page
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicConfig'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/public/shops/{slug}:
+    get:
+      operationId: getPublicShop
+      tags:
+      - Public
+      summary: Shop page header
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Slug'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicShop'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/public/shops/{slug}/items:
+    get:
+      operationId: listPublicItems
+      tags:
+      - Public
+      summary: Active items
+      description: Ordered by name.
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Slug'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 120
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOfPublicItem'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/public/shops/{slug}/availability:
+    get:
+      operationId: getPublicAvailability
+      tags:
+      - Public
+      summary: Free quantity for dates
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Slug'
+      - name: itemId
+        in: query
+        required: true
+        explode: true
+        schema:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+        description: May be repeated. Unknown ids give `NOT_FOUND`.
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: First day.
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        description: Last day, inclusive.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicAvailability'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`, `START_IN_PAST`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          - START_IN_PAST
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/public/shops/{slug}/booking-requests:
+    post:
+      operationId: createBookingRequest
+      tags:
+      - Public
+      summary: Send a booking request
+      description: Creates a booking in status QUOTE for the shop to review. It reserves nothing. `RESERVATION_CONFLICT` carries quantities and
+        periods only.
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Slug'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicBookingRequest'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicBookingReceipt'
+        '400':
+          description: 'Codes: `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`.'
+          x-error-codes:
+          - VALIDATION_FAILED
+          - MALFORMED_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 'Codes: `NOT_FOUND`.'
+          x-error-codes:
+          - NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 'Codes: `ITEM_INACTIVE`, `RESERVATION_CONFLICT`.'
+          x-error-codes:
+          - ITEM_INACTIVE
+          - RESERVATION_CONFLICT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '413':
+          description: 'Codes: `PAYLOAD_TOO_LARGE`.'
+          x-error-codes:
+          - PAYLOAD_TOO_LARGE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '415':
+          description: 'Codes: `UNSUPPORTED_MEDIA_TYPE`.'
+          x-error-codes:
+          - UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 'Codes: `INVALID_PERIOD`, `START_IN_PAST`, `UNKNOWN_REFERENCE`, `DUPLICATE_ITEM`, `QUANTITY_EXCEEDS_STOCK`, `AMOUNT_TOO_LARGE`,
+            `IDEMPOTENCY_KEY_REUSED`.'
+          x-error-codes:
+          - INVALID_PERIOD
+          - START_IN_PAST
+          - UNKNOWN_REFERENCE
+          - DUPLICATE_ITEM
+          - QUANTITY_EXCEEDS_STOCK
+          - AMOUNT_TOO_LARGE
+          - IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: 'Codes: `RATE_LIMITED`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - RATE_LIMITED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: 'Codes: `INTERNAL_ERROR`.'
+          x-error-codes:
+          - INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: 'Codes: `LOCK_TIMEOUT`.'
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          x-error-codes:
+          - LOCK_TIMEOUT
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /health:
+    get:
+      operationId: getHealth
+      tags:
+      - System
+      summary: Health check
+      description: No authentication and no rate limit.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The database cannot be reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from sign in, valid for 15 minutes.
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Zero based. A page beyond the end returns an empty list with correct totals.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      required: false
+      description: Page size. Values above 100 are treated as 100, not rejected. The response shows the size used.
+      schema:
+        type: integer
+        minimum: 1
+        default: 20
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Unique value per logical request, for example a UUID. Repeating the request with the same key within 24 hours returns the first
+        response.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9_-]{8,100}$
+      example: 0b9f2a52-8f0b-4d0e-9a43-2f1f5b7f8f10
+  headers:
+    IdempotentReplayed:
+      description: Present with the value true when the stored response of an earlier request is returned.
+      schema:
+        type: string
+        enum:
+        - 'true'
+    RetryAfter:
+      description: Seconds to wait before a retry.
+      schema:
+        type: integer
+  schemas:
+    Money:
+      type: string
+      pattern: ^\d{1,10}(\.\d{1,2})?$
+      description: Amount in the shop currency as a decimal string. Responses always have two decimals.
+      examples:
+      - '6600.00'
+    SignedMoney:
+      type: string
+      pattern: ^-?\d{1,10}\.\d{2}$
+      description: Amount that can be negative, for example a month with more refunds than income.
+      examples:
+      - '-150.00'
+    Role:
+      type: string
+      enum:
+      - OWNER
+      - STAFF
+    ItemKind:
+      type: string
+      enum:
+      - UNIQUE
+      - BULK
+      description: UNIQUE items have individually tracked units. BULK items are counted stock.
+    UnitCondition:
+      type: string
+      enum:
+      - GOOD
+      - WORN
+      - NEEDS_REPAIR
+      description: A NEEDS_REPAIR unit is not offered for new reservations and cannot be handed over.
+    BookingStatus:
+      type: string
+      enum:
+      - QUOTE
+      - HOLD
+      - CONFIRMED
+      - HANDED_OVER
+      - RETURNED
+      - CLOSED
+      - CANCELLED
+      - EXPIRED
+    BookingSource:
+      type: string
+      enum:
+      - STAFF
+      - ENQUIRY
+      - PUBLIC
+    BookingAction:
+      type: string
+      enum:
+      - EDIT
+      - ACCEPT
+      - CONFIRM
+      - HANDOVER
+      - RETURN
+      - CLOSE
+      - CANCEL
+      - ADD_PAYMENT
+      - ADD_DAMAGE
+      - REASSIGN_UNITS
+    PaymentMethod:
+      type: string
+      enum:
+      - CASH
+      - UPI
+      - CARD
+      - BANK_TRANSFER
+      - OTHER
+    LateFeeType:
+      type: string
+      enum:
+      - NONE
+      - PERCENT_OF_DAILY_RATE
+      - FLAT_PER_DAY
+    LedgerEntryType:
+      type: string
+      enum:
+      - ADVANCE
+      - BALANCE
+      - DEPOSIT_IN
+      - DEPOSIT_REFUND
+      - RENTAL_REFUND
+      - LATE_FEE
+      - DAMAGE_DEDUCTION
+    Currency:
+      type: string
+      enum:
+      - INR
+      - USD
+      - EUR
+      - GBP
+      - AUD
+      - CAD
+      - SGD
+      - AED
+    Password:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 72
+      description: At most 72 bytes in UTF-8.
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Trimmed and stored in lower case.
+    Phone:
+      type: string
+      pattern: ^[0-9+() -]{7,30}$
+      description: Must contain at least seven digits.
+    Slug:
+      type: string
+      pattern: ^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$
+      examples:
+      - demo-rentals
+    FieldError:
+      type: object
+      required:
+      - field
+      - message
+      properties:
+        field:
+          type: string
+          description: JSON path of the field, for example lines[0].quantity.
+        message:
+          type: string
+    ConflictPeriod:
+      type: object
+      required:
+      - from
+      - to
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+          description: Exclusive end. Includes the buffer after the rental.
+    StockConflict:
+      type: object
+      required:
+      - itemId
+      - itemName
+      - requested
+      - available
+      - periods
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        unitId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        unitTag:
+          type:
+          - string
+          - 'null'
+        requested:
+          type: integer
+        available:
+          type: integer
+        periods:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ConflictPeriod'
+    ProblemDetail:
+      type: object
+      description: Error format of RFC 7807. `code` is stable and is what clients should test.
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      - code
+      - traceId
+      properties:
+        type:
+          type: string
+          format: uri
+          examples:
+          - urn:rental-desk:problem:reservation-conflict
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          description: Request path.
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockConflict'
+        currentStatus:
+          $ref: '#/components/schemas/BookingStatus'
+        currentVersion:
+          type: integer
+        amountDue:
+          $ref: '#/components/schemas/Money'
+        minimum:
+          $ref: '#/components/schemas/Money'
+        maximum:
+          $ref: '#/components/schemas/Money'
+        reservedPeak:
+          type: integer
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        bookings:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required:
+            - id
+            - reference
+            properties:
+              id:
+                type: string
+                format: uuid
+              reference:
+                type: string
+        shops:
+          type: array
+          items:
+            type: object
+            required:
+            - slug
+            - name
+            properties:
+              slug:
+                $ref: '#/components/schemas/Slug'
+              name:
+                type: string
+    PageMeta:
+      type: object
+      required:
+      - page
+      - size
+      - totalItems
+      - totalPages
+      properties:
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    SignupRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - shopName
+      - ownerName
+      - email
+      - password
+      - timezone
+      - currency
+      properties:
+        shopName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        slug:
+          $ref: '#/components/schemas/Slug'
+          description: Optional. Derived from the shop name when absent, with a numeric suffix if taken. An explicit slug that is taken is an
+            error.
+        ownerName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          $ref: '#/components/schemas/Password'
+        timezone:
+          type: string
+          maxLength: 64
+          description: IANA zone name. Cannot be changed later.
+          examples:
+          - Asia/Kolkata
+        currency:
+          $ref: '#/components/schemas/Currency'
+          description: Cannot be changed later.
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - password
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+          format: password
+        shopSlug:
+          $ref: '#/components/schemas/Slug'
+          description: Needed only when the same email and password exist in several shops.
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          minLength: 43
+          maxLength: 43
+    TokenResponse:
+      type: object
+      required:
+      - accessToken
+      - tokenType
+      - expiresIn
+      - refreshToken
+      - refreshExpiresIn
+      - user
+      - shop
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          description: Seconds. 900 by default.
+        refreshToken:
+          type: string
+          description: Opaque and usable once.
+        refreshExpiresIn:
+          type: integer
+          description: Seconds. 604800 by default, less near the end of the 30 day session.
+        user:
+          $ref: '#/components/schemas/User'
+        shop:
+          $ref: '#/components/schemas/Shop'
+    Me:
+      type: object
+      required:
+      - user
+      - shop
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        shop:
+          $ref: '#/components/schemas/Shop'
+    User:
+      type: object
+      required:
+      - id
+      - name
+      - email
+      - role
+      - active
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    UserCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - email
+      - password
+      - role
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          $ref: '#/components/schemas/Password'
+        role:
+          $ref: '#/components/schemas/Role'
+    UserUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Absent fields are unchanged. A new password or active=false revokes every session of the user.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+        password:
+          $ref: '#/components/schemas/Password'
+    LateFeeRule:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - value
+      - graceMinutes
+      properties:
+        type:
+          $ref: '#/components/schemas/LateFeeType'
+        value:
+          $ref: '#/components/schemas/Money'
+          description: Percent of the daily total (0 to 500), or an amount per late day. Ignored for NONE.
+        graceMinutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+    ShopSettings:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - pickupTime
+      - returnTime
+      - holdHours
+      - quoteValidDays
+      - advancePercent
+      - lateFee
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        contactPhone:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9+() -]{7,30}$
+        contactEmail:
+          type:
+          - string
+          - 'null'
+          format: email
+          maxLength: 254
+        pickupTime:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Local time used when a customer gives only dates.
+          examples:
+          - '10:00'
+        returnTime:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Must be later than pickupTime.
+          examples:
+          - '18:00'
+        holdHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+        quoteValidDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+        advancePercent:
+          type: number
+          minimum: 0
+          maximum: 100
+          multipleOf: 0.01
+        lateFee:
+          $ref: '#/components/schemas/LateFeeRule'
+    Shop:
+      type: object
+      required:
+      - id
+      - slug
+      - timezone
+      - currency
+      - isDemo
+      - settings
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          $ref: '#/components/schemas/Slug'
+        timezone:
+          type: string
+        currency:
+          $ref: '#/components/schemas/Currency'
+        isDemo:
+          type: boolean
+        settings:
+          $ref: '#/components/schemas/ShopSettings'
+    Item:
+      type: object
+      required:
+      - id
+      - name
+      - kind
+      - dailyRate
+      - deposit
+      - bufferHours
+      - totalQuantity
+      - active
+      - version
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        kind:
+          $ref: '#/components/schemas/ItemKind'
+        dailyRate:
+          $ref: '#/components/schemas/Money'
+        deposit:
+          $ref: '#/components/schemas/Money'
+          description: Per unit.
+        bufferHours:
+          type: integer
+        totalQuantity:
+          type: integer
+          description: 'BULK: the stock figure. UNIQUE: number of active units that do not need repair.'
+        active:
+          type: boolean
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ItemCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - kind
+      - dailyRate
+      - deposit
+      - bufferHours
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+        kind:
+          $ref: '#/components/schemas/ItemKind'
+        dailyRate:
+          $ref: '#/components/schemas/Money'
+          description: At most 1000000.00.
+        deposit:
+          $ref: '#/components/schemas/Money'
+          description: Per unit. At most 1000000.00.
+        bufferHours:
+          type: integer
+          minimum: 0
+          maximum: 720
+        totalQuantity:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100000
+          description: Required for BULK and must be absent or null for UNIQUE.
+    ItemUpdate:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - dailyRate
+      - deposit
+      - bufferHours
+      - active
+      - version
+      description: Full replacement. The kind cannot change. Setting active=false has the same rules as DELETE.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+        dailyRate:
+          $ref: '#/components/schemas/Money'
+        deposit:
+          $ref: '#/components/schemas/Money'
+        bufferHours:
+          type: integer
+          minimum: 0
+          maximum: 720
+        totalQuantity:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100000
+          description: Required for BULK and must be absent or null for UNIQUE.
+        active:
+          type: boolean
+        version:
+          type: integer
+          minimum: 0
+    ItemUnit:
+      type: object
+      required:
+      - id
+      - itemId
+      - tag
+      - condition
+      - active
+      properties:
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        tag:
+          type: string
+        condition:
+          $ref: '#/components/schemas/UnitCondition'
+        notes:
+          type:
+          - string
+          - 'null'
+        active:
+          type: boolean
+    UnitCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - tag
+      properties:
+        tag:
+          type: string
+          minLength: 1
+          maxLength: 60
+        condition:
+          $ref: '#/components/schemas/UnitCondition'
+          default: GOOD
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+    UnitUpdate:
+      type: object
+      additionalProperties: false
+      required:
+      - tag
+      - condition
+      - active
+      properties:
+        tag:
+          type: string
+          minLength: 1
+          maxLength: 60
+        condition:
+          $ref: '#/components/schemas/UnitCondition'
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        active:
+          type: boolean
+    Availability:
+      type: object
+      required:
+      - itemId
+      - kind
+      - from
+      - to
+      - totalQuantity
+      - availableQuantity
+      - units
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/ItemKind'
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+          description: Rental end as sent. The check itself runs to this time plus the item buffer.
+        totalQuantity:
+          type: integer
+        availableQuantity:
+          type: integer
+          minimum: 0
+        units:
+          type: array
+          description: Active units of a UNIQUE item, empty for BULK.
+          items:
+            type: object
+            required:
+            - unitId
+            - tag
+            - condition
+            - available
+            properties:
+              unitId:
+                type: string
+                format: uuid
+              tag:
+                type: string
+              condition:
+                $ref: '#/components/schemas/UnitCondition'
+              available:
+                type: boolean
+    AvailabilityCalendar:
+      type: object
+      required:
+      - itemId
+      - kind
+      - from
+      - to
+      - timezone
+      - days
+      - units
+      - blocks
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/ItemKind'
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        timezone:
+          type: string
+        days:
+          type: array
+          maxItems: 92
+          items:
+            type: object
+            required:
+            - date
+            - total
+            - available
+            properties:
+              date:
+                type: string
+                format: date
+              total:
+                type: integer
+              available:
+                type: integer
+                minimum: 0
+                description: Quantity, or number of units, free for the whole local day.
+        units:
+          type: array
+          items:
+            type: object
+            required:
+            - unitId
+            - tag
+            - condition
+            properties:
+              unitId:
+                type: string
+                format: uuid
+              tag:
+                type: string
+              condition:
+                $ref: '#/components/schemas/UnitCondition'
+        blocks:
+          type: array
+          description: Active reservations that touch the range, ordered by start. Quotes never appear.
+          items:
+            type: object
+            required:
+            - bookingId
+            - reference
+            - customerName
+            - status
+            - unitId
+            - quantity
+            - from
+            - rentalEnd
+            - to
+            - overdue
+            properties:
+              bookingId:
+                type: string
+                format: uuid
+              reference:
+                type: string
+              customerName:
+                type: string
+              status:
+                $ref: '#/components/schemas/BookingStatus'
+              unitId:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              quantity:
+                type: integer
+              from:
+                type: string
+                format: date-time
+              rentalEnd:
+                type: string
+                format: date-time
+                description: Return time if returned, otherwise the agreed end.
+              to:
+                type: string
+                format: date-time
+                description: Exclusive end of the reservation including the buffer.
+              overdue:
+                type: boolean
+    CustomerInput:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9+() -]{7,30}$
+        email:
+          type:
+          - string
+          - 'null'
+          format: email
+          maxLength: 254
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    Customer:
+      type: object
+      required:
+      - id
+      - name
+      - phone
+      - email
+      - notes
+      - source
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type:
+          - string
+          - 'null'
+        email:
+          type:
+          - string
+          - 'null'
+        notes:
+          type:
+          - string
+          - 'null'
+        source:
+          type: string
+          enum:
+          - STAFF
+          - PUBLIC
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    EnquiryParseRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          minLength: 3
+          maxLength: 2000
+          examples:
+          - need 2 speakers and a mixer from 14th to 16th for a wedding, Rakesh 9800000000
+    ItemCandidate:
+      type: object
+      required:
+      - itemId
+      - name
+      - score
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+    EnquiryLine:
+      type: object
+      required:
+      - phrase
+      - quantity
+      - matchStatus
+      - item
+      - candidates
+      - availableQuantity
+      - lineTotal
+      properties:
+        phrase:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+        matchStatus:
+          type: string
+          enum:
+          - MATCHED
+          - NEEDS_CONFIRMATION
+          - UNMATCHED
+        item:
+          description: Best match, null when UNMATCHED.
+          anyOf:
+          - type: object
+            required:
+            - itemId
+            - name
+            - kind
+            - dailyRate
+            - deposit
+            properties:
+              itemId:
+                type: string
+                format: uuid
+              name:
+                type: string
+              kind:
+                $ref: '#/components/schemas/ItemKind'
+              dailyRate:
+                $ref: '#/components/schemas/Money'
+              deposit:
+                $ref: '#/components/schemas/Money'
+          - type: 'null'
+        candidates:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/ItemCandidate'
+        availableQuantity:
+          type:
+          - integer
+          - 'null'
+          description: Null when the dates or the item are unknown.
+        lineTotal:
+          type:
+          - string
+          - 'null'
+          description: Rate x quantity x days, null when the dates or the item are unknown.
+    EnquiryParseResult:
+      type: object
+      required:
+      - enquiryId
+      - mode
+      - fallbackReason
+      - customer
+      - startDate
+      - endDate
+      - startAt
+      - endAt
+      - rentalDays
+      - lines
+      - ambiguities
+      - rentalTotal
+      - depositTotal
+      - quotable
+      properties:
+        enquiryId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum:
+          - AI
+          - FALLBACK
+        fallbackReason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - NOT_CONFIGURED
+          - TIMEOUT
+          - PROVIDER_ERROR
+          - INVALID_OUTPUT
+          - RATE_LIMITED
+          - null
+        customer:
+          type: object
+          required:
+          - name
+          - phone
+          - email
+          - existingCustomerId
+          properties:
+            name:
+              type:
+              - string
+              - 'null'
+            phone:
+              type:
+              - string
+              - 'null'
+            email:
+              type:
+              - string
+              - 'null'
+            existingCustomerId:
+              type:
+              - string
+              - 'null'
+              format: uuid
+              description: Most recently created customer with the same phone number.
+        startDate:
+          type:
+          - string
+          - 'null'
+          format: date
+        endDate:
+          type:
+          - string
+          - 'null'
+          format: date
+        startAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Start date at the shop pickup time.
+        endAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: End date at the shop return time.
+        rentalDays:
+          type:
+          - integer
+          - 'null'
+        lines:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/EnquiryLine'
+        ambiguities:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required:
+            - field
+            - message
+            properties:
+              field:
+                type: string
+                enum:
+                - DATES
+                - ITEM
+                - QUANTITY
+                - CUSTOMER
+                - OTHER
+              lineIndex:
+                type:
+                - integer
+                - 'null'
+              message:
+                type: string
+        rentalTotal:
+          type:
+          - string
+          - 'null'
+          description: Sum over lines with an item, null when no line has one or the dates are unknown.
+        depositTotal:
+          type:
+          - string
+          - 'null'
+        quotable:
+          type: boolean
+          description: True when both dates are known, every line is MATCHED and available, and there is no ambiguity.
+    LineInput:
+      type: object
+      additionalProperties: false
+      required:
+      - itemId
+      - quantity
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+    BookingLineInput:
+      type: object
+      additionalProperties: false
+      required:
+      - itemId
+      - quantity
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        unitIds:
+          type: array
+          uniqueItems: true
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+          description: Optional choice of units for a UNIQUE item. When present its length must equal quantity. When absent the system picks.
+    QuoteCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - startAt
+      - endAt
+      - lines
+      description: Exactly one of customerId and newCustomer must be present.
+      oneOf:
+      - required:
+        - customerId
+      - required:
+        - newCustomer
+      properties:
+        enquiryId:
+          type: string
+          format: uuid
+          description: Result of a parse. Its text, parsed data and AI flag are copied to the quote.
+        customerId:
+          type: string
+          format: uuid
+        newCustomer:
+          $ref: '#/components/schemas/CustomerInput'
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LineInput'
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    BookingCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - startAt
+      - endAt
+      - lines
+      description: Exactly one of customerId and newCustomer must be present.
+      oneOf:
+      - required:
+        - customerId
+      - required:
+        - newCustomer
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        newCustomer:
+          $ref: '#/components/schemas/CustomerInput'
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/BookingLineInput'
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    BookingUpdate:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      minProperties: 2
+      description: Absent fields are unchanged. customerId, startAt, endAt and lines may only be sent while the booking is a QUOTE; the quote
+        is then repriced at current catalogue rates. notes may be sent in any status except CLOSED, CANCELLED and EXPIRED.
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        customerId:
+          type: string
+          format: uuid
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LineInput'
+          description: Replaces every line.
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    ConfirmRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - advance
+      properties:
+        advance:
+          type: object
+          additionalProperties: false
+          required:
+          - amount
+          properties:
+            amount:
+              $ref: '#/components/schemas/Money'
+              description: At least advanceDue and at most rentalTotal. Zero is allowed only when advanceDue is zero and writes no ledger entry.
+            method:
+              $ref: '#/components/schemas/PaymentMethod'
+              description: Required when amount is above zero.
+            reference:
+              type:
+              - string
+              - 'null'
+              maxLength: 100
+    HandoverRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+          description: Appended to the booking notes.
+    ReturnRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        returnedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Defaults to now. May be in the past, after the handover, when the return is entered later.
+        note:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+          description: Appended to the booking notes.
+        lateFeeOverride:
+          type: object
+          additionalProperties: false
+          description: OWNER only. Reduces or waives the calculated late fee.
+          required:
+          - amount
+          - reason
+          properties:
+            amount:
+              $ref: '#/components/schemas/Money'
+            reason:
+              type: string
+              minLength: 3
+              maxLength: 300
+    CancelRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        rentalRefund:
+          $ref: '#/components/schemas/Money'
+          description: Part of the advance and balance given back. Default 0. Any deposit held is always refunded in full.
+        refundMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+          description: Required when any money goes back.
+    CloseRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        refundMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+          description: Required when settlement.depositToRefund is above zero.
+        writeOff:
+          type: object
+          additionalProperties: false
+          description: OWNER only. Closes the booking although settlement.shortfall is above zero.
+          required:
+          - reason
+          properties:
+            reason:
+              type: string
+              minLength: 3
+              maxLength: 300
+    PaymentCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - amount
+      - method
+      properties:
+        type:
+          type: string
+          enum:
+          - BALANCE
+          - DEPOSIT_IN
+          description: The advance is recorded by confirm. Refunds and charges are written by the system.
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Above zero and at most the amount still due for the type.
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        reference:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+    DamageReportCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - lineId
+      - note
+      - charge
+      properties:
+        lineId:
+          type: string
+          format: uuid
+        unitId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Required for a UNIQUE item and must be one of the units handed over. Must be absent or null for BULK.
+        note:
+          type: string
+          minLength: 3
+          maxLength: 1000
+        charge:
+          $ref: '#/components/schemas/Money'
+          description: Zero records the damage without a charge. At most 10000000.00.
+        photoIds:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          default: []
+        markUnitNeedsRepair:
+          type: boolean
+          default: false
+    ReassignUnitsRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - unitIds
+      properties:
+        unitIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          description: The complete new set. Its length must equal the line quantity.
+    CustomerRef:
+      type: object
+      required:
+      - id
+      - name
+      - phone
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type:
+          - string
+          - 'null'
+    BookingSummary:
+      type: object
+      required:
+      - id
+      - reference
+      - status
+      - source
+      - customer
+      - startAt
+      - endAt
+      - rentalDays
+      - rentalTotal
+      - depositTotal
+      - overdue
+      - holdExpiresAt
+      - validUntil
+      - itemSummary
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          examples:
+          - RD-7K3M9Q
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        source:
+          $ref: '#/components/schemas/BookingSource'
+        customer:
+          $ref: '#/components/schemas/CustomerRef'
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        rentalDays:
+          type: integer
+        rentalTotal:
+          $ref: '#/components/schemas/Money'
+        depositTotal:
+          $ref: '#/components/schemas/Money'
+        overdue:
+          type: boolean
+        holdExpiresAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        validUntil:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Quote validity.
+        itemSummary:
+          type: string
+          examples:
+          - 2 x Powered Speaker 15 inch, 1 x Audio Mixer 10 Channel
+        createdAt:
+          type: string
+          format: date-time
+    BookingLine:
+      type: object
+      required:
+      - id
+      - itemId
+      - itemName
+      - kind
+      - quantity
+      - rate
+      - depositPerUnit
+      - lineTotal
+      - units
+      - availableNow
+      properties:
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ItemKind'
+        quantity:
+          type: integer
+        rate:
+          $ref: '#/components/schemas/Money'
+          description: Daily rate per unit fixed for this booking.
+        depositPerUnit:
+          $ref: '#/components/schemas/Money'
+        lineTotal:
+          $ref: '#/components/schemas/Money'
+        units:
+          type: array
+          description: Reserved units, empty for BULK and while the booking is a QUOTE.
+          items:
+            type: object
+            required:
+            - unitId
+            - tag
+            - condition
+            properties:
+              unitId:
+                type: string
+                format: uuid
+              tag:
+                type: string
+              condition:
+                $ref: '#/components/schemas/UnitCondition'
+        availableNow:
+          type:
+          - boolean
+          - 'null'
+          description: 'Only for a QUOTE: whether the line could be reserved at this moment. Null in other statuses.'
+    QuoteInfo:
+      type: object
+      required:
+      - sourceText
+      - aiUsed
+      - total
+      - validUntil
+      properties:
+        sourceText:
+          type:
+          - string
+          - 'null'
+        aiUsed:
+          type: boolean
+        total:
+          $ref: '#/components/schemas/Money'
+        validUntil:
+          type: string
+          format: date-time
+    LedgerEntry:
+      type: object
+      required:
+      - id
+      - type
+      - direction
+      - amount
+      - method
+      - reference
+      - damageReportId
+      - recordedBy
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/LedgerEntryType'
+        direction:
+          type: string
+          enum:
+          - IN
+          - OUT
+          - CHARGE
+          description: IN and OUT move money. CHARGE raises what the customer owes.
+        amount:
+          $ref: '#/components/schemas/Money'
+        method:
+          type:
+          - string
+          - 'null'
+          enum:
+          - CASH
+          - UPI
+          - CARD
+          - BANK_TRANSFER
+          - OTHER
+          - null
+        reference:
+          type:
+          - string
+          - 'null'
+        damageReportId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recordedBy:
+          type: string
+          description: Name of the user.
+        createdAt:
+          type: string
+          format: date-time
+    Settlement:
+      type: object
+      description: Calculated from the ledger. The formulas are in the low level design.
+      required:
+      - rentalTotal
+      - lateFee
+      - damage
+      - totalDue
+      - rentalPaid
+      - outstanding
+      - depositReceived
+      - depositRefunded
+      - depositApplied
+      - depositHeld
+      - depositToApply
+      - depositToRefund
+      - shortfall
+      - writtenOff
+      properties:
+        rentalTotal:
+          $ref: '#/components/schemas/Money'
+        lateFee:
+          $ref: '#/components/schemas/Money'
+        damage:
+          $ref: '#/components/schemas/Money'
+        totalDue:
+          $ref: '#/components/schemas/Money'
+        rentalPaid:
+          $ref: '#/components/schemas/Money'
+          description: ADVANCE + BALANCE - RENTAL_REFUND.
+        outstanding:
+          $ref: '#/components/schemas/Money'
+        depositReceived:
+          $ref: '#/components/schemas/Money'
+        depositRefunded:
+          $ref: '#/components/schemas/Money'
+        depositApplied:
+          $ref: '#/components/schemas/Money'
+        depositHeld:
+          $ref: '#/components/schemas/Money'
+        depositToApply:
+          $ref: '#/components/schemas/Money'
+        depositToRefund:
+          $ref: '#/components/schemas/Money'
+        shortfall:
+          $ref: '#/components/schemas/Money'
+        writtenOff:
+          $ref: '#/components/schemas/Money'
+    Photo:
+      type: object
+      required:
+      - id
+      - contentType
+      - byteSize
+      - url
+      properties:
+        id:
+          type: string
+          format: uuid
+        contentType:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          - image/webp
+        byteSize:
+          type: integer
+        url:
+          type: string
+          description: Relative path. Needs the bearer token.
+          examples:
+          - /api/v1/photos/6f1c2f0e-6a0d-4c56-9a57-1c1d6a2f9b11
+    DamageReport:
+      type: object
+      required:
+      - id
+      - lineId
+      - itemName
+      - unitId
+      - unitTag
+      - note
+      - charge
+      - photos
+      - recordedBy
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        lineId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        unitId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        unitTag:
+          type:
+          - string
+          - 'null'
+        note:
+          type: string
+        charge:
+          $ref: '#/components/schemas/Money'
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Photo'
+        recordedBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    BookingDetail:
+      allOf:
+      - $ref: '#/components/schemas/BookingSummary'
+      - type: object
+        required:
+        - lines
+        - dailyTotal
+        - advanceDue
+        - lateFeeRule
+        - confirmedAt
+        - handedOverAt
+        - returnedAt
+        - closedAt
+        - cancelledAt
+        - expiredAt
+        - cancelReason
+        - notes
+        - version
+        - quote
+        - ledger
+        - damageReports
+        - settlement
+        - allowedActions
+        properties:
+          lines:
+            type: array
+            items:
+              $ref: '#/components/schemas/BookingLine'
+          dailyTotal:
+            $ref: '#/components/schemas/Money'
+          advanceDue:
+            $ref: '#/components/schemas/Money'
+          lateFeeRule:
+            $ref: '#/components/schemas/LateFeeRule'
+          confirmedAt:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          handedOverAt:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          returnedAt:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          closedAt:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          cancelledAt:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          expiredAt:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          cancelReason:
+            type:
+            - string
+            - 'null'
+          notes:
+            type:
+            - string
+            - 'null'
+          version:
+            type: integer
+          quote:
+            description: Null for a booking that staff created directly as a hold.
+            anyOf:
+            - $ref: '#/components/schemas/QuoteInfo'
+            - type: 'null'
+          ledger:
+            type: array
+            items:
+              $ref: '#/components/schemas/LedgerEntry'
+            description: Oldest first.
+          damageReports:
+            type: array
+            items:
+              $ref: '#/components/schemas/DamageReport'
+          settlement:
+            $ref: '#/components/schemas/Settlement'
+          allowedActions:
+            type: array
+            items:
+              $ref: '#/components/schemas/BookingAction'
+            description: What the current user may do in the current status.
+    HistoryEntry:
+      type: object
+      required:
+      - id
+      - action
+      - actorType
+      - actorName
+      - detail
+      - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        action:
+          type: string
+          examples:
+          - BOOKING_CONFIRMED
+        actorType:
+          type: string
+          enum:
+          - USER
+          - SYSTEM
+          - PUBLIC
+        actorName:
+          type:
+          - string
+          - 'null'
+        detail:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    UpcomingEntry:
+      type: object
+      required:
+      - type
+      - dueAt
+      - late
+      - booking
+      properties:
+        type:
+          type: string
+          enum:
+          - HANDOVER
+          - RETURN
+        dueAt:
+          type: string
+          format: date-time
+        late:
+          type: boolean
+          description: True for a handover whose start time has passed.
+        booking:
+          $ref: '#/components/schemas/BookingSummary'
+    OverdueEntry:
+      type: object
+      required:
+      - booking
+      - lateDays
+      - estimatedLateFee
+      - affectedBookings
+      properties:
+        booking:
+          $ref: '#/components/schemas/BookingSummary'
+        lateDays:
+          type: integer
+          description: Zero during the grace period.
+        estimatedLateFee:
+          $ref: '#/components/schemas/Money'
+          description: Late fee if the items came back now.
+        affectedBookings:
+          type: array
+          maxItems: 10
+          description: CONFIRMED or HOLD bookings that start within 48 hours (or have started) and need the same unit or BULK item.
+          items:
+            type: object
+            required:
+            - id
+            - reference
+            - startAt
+            - itemName
+            properties:
+              id:
+                type: string
+                format: uuid
+              reference:
+                type: string
+              startAt:
+                type: string
+                format: date-time
+              itemName:
+                type: string
+    RevenueFigures:
+      type: object
+      required:
+      - rentalReceived
+      - depositRetained
+      - total
+      - lateFeesCharged
+      - damageCharged
+      - bookingsClosed
+      properties:
+        rentalReceived:
+          $ref: '#/components/schemas/SignedMoney'
+          description: ADVANCE + BALANCE - RENTAL_REFUND recorded in the month.
+        depositRetained:
+          $ref: '#/components/schemas/SignedMoney'
+          description: Deposit applied by bookings closed in the month.
+        total:
+          $ref: '#/components/schemas/SignedMoney'
+          description: rentalReceived + depositRetained.
+        lateFeesCharged:
+          $ref: '#/components/schemas/Money'
+          description: For information, not part of the total.
+        damageCharged:
+          $ref: '#/components/schemas/Money'
+          description: For information, not part of the total.
+        bookingsClosed:
+          type: integer
+    RevenueReport:
+      type: object
+      required:
+      - currency
+      - timezone
+      - months
+      - totals
+      properties:
+        currency:
+          $ref: '#/components/schemas/Currency'
+        timezone:
+          type: string
+        months:
+          type: array
+          maxItems: 24
+          description: One entry for every month of the range, also when all figures are zero.
+          items:
+            allOf:
+            - type: object
+              required:
+              - month
+              properties:
+                month:
+                  type: string
+                  pattern: ^\d{4}-(0[1-9]|1[0-2])$
+            - $ref: '#/components/schemas/RevenueFigures'
+        totals:
+          $ref: '#/components/schemas/RevenueFigures'
+    UtilisationEntry:
+      type: object
+      required:
+      - itemId
+      - itemName
+      - kind
+      - capacity
+      - bookedHours
+      - capacityHours
+      - utilisationPercent
+      - bookings
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ItemKind'
+        capacity:
+          type: integer
+          description: Current total quantity or number of active units.
+        bookedHours:
+          type: number
+          description: Sum of quantity x hours inside the range, buffer excluded.
+        capacityHours:
+          type: number
+        utilisationPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: One decimal, capped at 100. Zero when the capacity is zero.
+        bookings:
+          type: integer
+    PublicConfig:
+      type: object
+      required:
+      - demoMode
+      - demo
+      properties:
+        demoMode:
+          type: boolean
+        demo:
+          description: Credentials of the demo shop, null when demo mode is off.
+          anyOf:
+          - type: object
+            required:
+            - shopSlug
+            - email
+            - password
+            - resetEveryHours
+            properties:
+              shopSlug:
+                $ref: '#/components/schemas/Slug'
+              email:
+                type: string
+              password:
+                type: string
+              resetEveryHours:
+                type: integer
+          - type: 'null'
+    PublicShop:
+      type: object
+      required:
+      - slug
+      - name
+      - description
+      - contactPhone
+      - contactEmail
+      - timezone
+      - currency
+      - pickupTime
+      - returnTime
+      - earliestStartDate
+      - isDemo
+      properties:
+        slug:
+          $ref: '#/components/schemas/Slug'
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        contactPhone:
+          type:
+          - string
+          - 'null'
+        contactEmail:
+          type:
+          - string
+          - 'null'
+        timezone:
+          type: string
+        currency:
+          $ref: '#/components/schemas/Currency'
+        pickupTime:
+          type: string
+        returnTime:
+          type: string
+        earliestStartDate:
+          type: string
+          format: date
+          description: Today in the shop timezone, or tomorrow once today's pickup time has passed.
+        isDemo:
+          type: boolean
+    PublicItem:
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - dailyRate
+      - deposit
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        dailyRate:
+          $ref: '#/components/schemas/Money'
+        deposit:
+          $ref: '#/components/schemas/Money'
+    PublicAvailability:
+      type: object
+      required:
+      - from
+      - to
+      - rentalDays
+      - items
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        rentalDays:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - itemId
+            - availableQuantity
+            - rentalPerUnit
+            - depositPerUnit
+            properties:
+              itemId:
+                type: string
+                format: uuid
+              availableQuantity:
+                type: integer
+                minimum: 0
+              rentalPerUnit:
+                $ref: '#/components/schemas/Money'
+                description: Daily rate x rental days.
+              depositPerUnit:
+                $ref: '#/components/schemas/Money'
+    PublicBookingRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - phone
+      - startDate
+      - endDate
+      - lines
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          $ref: '#/components/schemas/Phone'
+        email:
+          type:
+          - string
+          - 'null'
+          format: email
+          maxLength: 254
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LineInput'
+        message:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+        website:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Hidden field that people leave empty. When filled, the response looks successful but nothing is stored.
+    PublicBookingReceipt:
+      type: object
+      description: Confirmation for the customer. Contains nothing that the customer did not send, apart from prices.
+      required:
+      - reference
+      - startDate
+      - endDate
+      - rentalDays
+      - estimatedTotal
+      - depositTotal
+      - currency
+      - validUntil
+      properties:
+        reference:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        rentalDays:
+          type: integer
+        estimatedTotal:
+          $ref: '#/components/schemas/Money'
+        depositTotal:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        validUntil:
+          type: string
+          format: date-time
+    Health:
+      type: object
+      required:
+      - status
+      - database
+      properties:
+        status:
+          type: string
+          enum:
+          - UP
+          - DOWN
+        database:
+          type: string
+          enum:
+          - UP
+          - DOWN
+    PageOfItem:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Item'
+    PageOfItemUnit:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/ItemUnit'
+    PageOfCustomer:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Customer'
+    PageOfUser:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/User'
+    PageOfBookingSummary:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/BookingSummary'
+    PageOfHistoryEntry:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/HistoryEntry'
+    PageOfUpcomingEntry:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/UpcomingEntry'
+    PageOfOverdueEntry:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/OverdueEntry'
+    PageOfUtilisationEntry:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/UtilisationEntry'
+    PageOfPublicItem:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/PublicItem'
+    ErrorCode:
+      type: string
+      enum:
+      - VALIDATION_FAILED
+      - MALFORMED_REQUEST
+      - IDEMPOTENCY_KEY_REQUIRED
+      - UNAUTHENTICATED
+      - TOKEN_EXPIRED
+      - INVALID_CREDENTIALS
+      - REFRESH_TOKEN_INVALID
+      - FORBIDDEN
+      - DEMO_RESTRICTED
+      - NOT_FOUND
+      - SHOP_REQUIRED
+      - SLUG_TAKEN
+      - EMAIL_TAKEN
+      - LAST_OWNER
+      - ITEM_NAME_TAKEN
+      - UNIT_TAG_TAKEN
+      - HAS_ACTIVE_RESERVATIONS
+      - QUANTITY_BELOW_RESERVED
+      - ITEM_INACTIVE
+      - RESERVATION_CONFLICT
+      - INVALID_TRANSITION
+      - ACTION_NOT_ALLOWED_IN_STATUS
+      - QUOTE_EXPIRED
+      - HOLD_EXPIRED
+      - STALE_VERSION
+      - DEPOSIT_NOT_COLLECTED
+      - RENTAL_PERIOD_ENDED
+      - ITEMS_NOT_RETURNED
+      - UNIT_NEEDS_REPAIR
+      - BALANCE_OUTSTANDING
+      - PHOTO_QUOTA_EXCEEDED
+      - PAYLOAD_TOO_LARGE
+      - UNSUPPORTED_MEDIA_TYPE
+      - INVALID_PERIOD
+      - START_IN_PAST
+      - UNKNOWN_REFERENCE
+      - DUPLICATE_ITEM
+      - QUANTITY_EXCEEDS_STOCK
+      - UNIT_SELECTION_INVALID
+      - ITEM_KIND_MISMATCH
+      - AMOUNT_TOO_LARGE
+      - ADVANCE_OUT_OF_RANGE
+      - PAYMENT_EXCEEDS_DUE
+      - REFUND_EXCEEDS_PAID
+      - PAYMENT_METHOD_REQUIRED
+      - INVALID_RETURN_TIME
+      - INVALID_LATE_FEE_OVERRIDE
+      - INVALID_IMAGE
+      - PHOTO_NOT_USABLE
+      - IDEMPOTENCY_KEY_REUSED
+      - RATE_LIMITED
+      - INTERNAL_ERROR
+      - LOCK_TIMEOUT
