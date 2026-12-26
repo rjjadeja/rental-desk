@@ -24,9 +24,6 @@ export function WakeNotice() {
       {state === 'waking' ? (
         <div>
           <p className="wake-title">Waking the server, this can take about a minute</p>
-          <p>
-            It sleeps when nobody is at the counter. The page goes on by itself, no need to reload.
-          </p>
           <Elapsed />
         </div>
       ) : (
@@ -47,6 +44,8 @@ export function WakeNotice() {
   );
 }
 
+const USUAL_SECONDS = 90;
+
 function Elapsed() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -58,9 +57,16 @@ function Elapsed() {
     };
   }, []);
   return (
-    <span className="wake-meter" aria-hidden="true">
-      <span style={{ width: `${Math.min(100, (seconds / 60) * 100)}%` }} />
-    </span>
+    <>
+      <p>
+        {seconds < USUAL_SECONDS
+          ? 'It sleeps when nobody is at the counter. The page goes on by itself, no need to reload.'
+          : 'It takes longer than usual today. Please leave this page open, it goes on by itself.'}
+      </p>
+      <span className="wake-meter" aria-hidden="true">
+        <span style={{ width: `${Math.min(95, (seconds / USUAL_SECONDS) * 100)}%` }} />
+      </span>
+    </>
   );
 }
 

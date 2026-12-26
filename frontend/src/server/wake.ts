@@ -9,7 +9,8 @@ import { apiUrl } from '../api/config';
 export type WakeState = 'awake' | 'waking' | 'unreachable';
 
 const POLL_MS = 5_000;
-const GIVE_UP_MS = 90_000;
+/** Most starts take one to one and a half minutes. Now and then the host needs several tries. */
+const GIVE_UP_MS = 300_000;
 const SLOW_MS = 3_000;
 /** After this long without an answer the server may have gone back to sleep. */
 const STALE_MS = 10 * 60_000;
@@ -52,7 +53,7 @@ async function poll() {
   }
 }
 
-/** Resolves to true once the server answers, or to false after 90 seconds. */
+/** Resolves to true once the server answers, or to false after 5 minutes. */
 export function waitForServer(): Promise<boolean> {
   waiting ??= new Promise<boolean>((resolve) => {
     finish = resolve;

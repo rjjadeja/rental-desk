@@ -839,7 +839,7 @@ Rules:
 1. Buttons follow `allowedActions`. Owner only pages are hidden from staff, and the server still checks.
 2. Create one idempotency key when a form opens and keep it for retries of the same content. Make a new one after the content changes or after success.
 3. On `TOKEN_EXPIRED`, refresh once and repeat the request. On `REFRESH_TOKEN_INVALID`, go to the sign in page and keep the intended route.
-4. When the first request takes longer than 3 seconds, or fails with a network error or 502, 503 or 504 from the host, show "Waking the server, this can take about a minute" and repeat `GET /health` every 5 seconds for up to 90 seconds.
+4. When the first request takes longer than 3 seconds, or fails with a network error or 502, 503 or 504 from the host, show "Waking the server, this can take about a minute" and repeat `GET /health` every 5 seconds for up to 5 minutes.
 5. In `FALLBACK` mode the enquiry screen says that automatic reading is unavailable and that the form was filled as far as possible. The result is always editable, and staff always press the button that creates the quote.
 6. On `RESERVATION_CONFLICT`, show each item with requested, free and taken periods. On `STALE_VERSION`, offer to reload.
 7. Times are shown in the shop timezone, not the browser timezone.
