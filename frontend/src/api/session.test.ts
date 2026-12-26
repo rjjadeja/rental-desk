@@ -156,11 +156,14 @@ describe('a sleeping server', () => {
     expect(checks).toHaveLength(3);
   });
 
-  it('gives up after 90 seconds', async () => {
+  it('gives up after 5 minutes', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     server.use(http.get(apiUrl('/health'), () => new HttpResponse(null, { status: 503 })));
-    const awake = waitForServer();
-    await vi.advanceTimersByTimeAsync(100_000);
+    const gaveUp = vi.fn();
+    const awake = waitForServer().finally(gaveUp);
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(gaveUp).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(120_000);
     await expect(awake).resolves.toBe(false);
   });
 
